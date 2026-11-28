@@ -1,4 +1,4 @@
-// src/_functions/resources/file.js
+// src/resources/file.js
 
 /* global _SparkMD5 */
 

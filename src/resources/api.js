@@ -1,4 +1,4 @@
-// src/_functions/resources/api.js
+// src/resources/api.js
 
 let nameFun = `api`, dispatcher;
 async function api(inf = {}) {
