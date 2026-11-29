@@ -1,6 +1,6 @@
 // src/resources/file.js
 
-/* global _SparkMD5 */
+// EXEMPLOS NO FINAL
 
 // Mapeamento rígido de suporte por ambiente para cada action
 let SUPPORTED_ENVS = {
@@ -74,6 +74,11 @@ async function md5Of(d) { let x = _SparkMD5; if (getTypeof(d) === 'string') { re
     let parts = base.replace(/\\/g, '/').replace(/\/+$/, '').split('/'), min = lock ? parts.length : 1; r = r.replace(/\\/g, '/'); if (lock) {
         for (let r of ROOT.EXTENSION) { r = r.replace(/\\/g, '/').replace(/\/+$/, '') + '/'; if (r.toLowerCase().startsWith(r.toLowerCase())) { r = r.slice(r.length); break; } } r = r.replace(/:/g, '');
     } for (let seg of r.split('/')) { if (seg === '' || seg === '.') { continue; } if (seg === '..') { if (parts.length > min) { parts.pop(); } } else { parts.push(seg); } } return parts.join('/');
+} async function getDownloadsDir() {
+    let x = chrome.downloads, url = 'data:text/plain,x', filename = `${Date.now()}.txt`; let id = await new Promise((res, rej) => x.download({ url, filename, 'conflictAction': 'uniquify', },
+        i => chrome.runtime.lastError ? rej(new Error(chrome.runtime.lastError.message)) : res(i))); let arr = ['complete', 'interrupted',]; let item = await new Promise(res => {
+            let fn = d => { if (d.id === id && arr.includes(d.state?.current)) { x.onChanged.removeListener(fn); x.search({ id, }, r => res(r[0])); } }; x.onChanged.addListener(fn);
+        }); let full = item.filename; await x.removeFile(id); await x.erase({ id, }); return full.substring(0, full.length - filename.length - 1).replaceAll('\\', '/');
 }
 
 let BASE_KEYS = { 'action': { 'required': true, 'types': ['string',], }, 'functionLocal': { 'types': ['boolean',], 'default': false, }, 'path': { 'required': true, 'types': ['string',], }, }, LIST_KEYS = {
@@ -85,11 +90,9 @@ let BASE_KEYS = { 'action': { 'required': true, 'types': ['string',], }, 'functi
         'add': { 'types': ['boolean',], 'default': false, }, 'content': { 'types': ['string', 'object', 'buffer',], }, 'raw': { 'types': ['boolean',], 'default': false, },
         'deleteFromHistory': { 'types': ['boolean',], 'default': false, }, 'deleteFromDisk': { 'types': ['boolean',], 'default': false, }, ...ENC_KEY,
     },
-}; let ROOT = {
-    'EXTENSION': ['chrome-extension://bapgknbngelnmkpfnhiknlffgmgdcngp', 'D:/Downloads/Google Chrome',],
-    'NODE': ['D:/ARQUIVOS/PROJETOS/Extension', 'D:/ARQUIVOS/PROJETOS/Deploy',],
-    'HTML': ['D:/ARQUIVOS/PROJETOS/Extension', 'D:/Downloads/Google Chrome',],
-};
+}; let ROOT = { 'EXTENSION': [], 'NODE': ['D:/ARQUIVOS/PROJETOS/Functions', 'D:/ARQUIVOS/PROJETOS/Deploy',], 'HTML': ['D:/ARQUIVOS/PROJETOS/Functions', 'D:/Downloads/Google Chrome',], };
+async function extensionPaths() { ROOT.EXTENSION = [`chrome-extension://${chrome.runtime.id}`, (await getDownloadsDir()),]; globalThis['_extensionPaths'] = true; }
+if (engName === 'EXTENSION') { extensionPaths(); }
 
 // ----------------------------------------------------------------------
 
@@ -103,7 +106,7 @@ async function file_helper(inf = {}) {
 
     try {
         if (!inf._val) { // VALIDAÇÃO ÚNICA PARA TODAS AS ACTIONS
-            let rules = { 'keepOnly': true, 'keys': { ...BASE_KEYS, ...ACTION_KEYS[action], }, }; let rV = validatePar({ 'par': inf, rules, 'nameFun': `file [${action}]`, });
+            let rules = { 'keepOnly': true, 'keys': { ...BASE_KEYS, ...ACTION_KEYS[action], }, }; let rV = validatePar({ 'par': inf, rules, 'nameFun': `${nameFun} [${action}]`, });
             if (!rV.ret) { return rV; } inf = { ...rV.res, '_val': true, }; inf.path = fixPat(inf.path); if (inf.pathNew) { inf.pathNew = fixPat(inf.pathNew); }
             if (action !== 'relative' && !['HTML',].includes(engName)) { // RESOLVE O CAMINHO RELATIVO (COM ':' JÁ É COMPLETO, E O 'functionLocal' É IGNORADO)
                 let functionLocal = inf.functionLocal; for (let k of ['path', 'pathNew',]) {
@@ -118,8 +121,6 @@ async function file_helper(inf = {}) {
             }
         }
 
-        if (!inf.path.includes(`D:/ARQUIVOS/PROJETOS/Deploy/src/src/teste.js`)) { console.log(111, inf.action, inf.path); } // DEBUG (SERÁ REMOVIDO DEPOIS)
-
         if (action === 'relative') {
             let r = isAbs(inf.path) ? 1 : !ROOT[engName] ? 2 : 0; if (r > 0) { return { 'ret': false, 'msg': r === 1 ? 'ACEITO APENAS CAMINHO RELATIVO' : `SEM 'ROOT' PARA O AMBIENTE`, }; }
             return { 'ret': true, 'res': relativePath(ROOT[engName][inf.functionLocal ? 0 : 1], inf.path, ['EXTENSION',].includes(engName)), };
@@ -130,15 +131,15 @@ async function file_helper(inf = {}) {
                 let src = inf.path, filename = fixPat(inf.path.substring(0, 250).replace(`${ROOT.EXTENSION[0]}/`, '').replace(`${ROOT.EXTENSION[1]}/`, ''));
                 inf.path = `${ROOT.EXTENSION[1]}/${filename}`; if (inf.add && getTypeof(inf.content) === 'string') {
                     let old = await file_helper({ 'action': 'read', 'path': src, }); if (old.ret && getTypeof(old.res) === 'string') { inf.content = old.res + inf.content; }
-                } let url = URL.createObjectURL(new Blob([inf.content,], { 'type': 'text/plain', }));
+                } let url = 'data:text/plain;charset=utf-8,' + encodeURIComponent(inf.content); // NOVO
                 let xxx = chrome.downloads, id = await new Promise((res, rej) => xxx.download({ url, filename, 'saveAs': false, 'conflictAction': 'overwrite', }, i => chrome.runtime.lastError ?
                     rej(new Error(chrome.runtime.lastError.message)) : res(i))); let st = await new Promise(res => {
                         let fn = d => { if (d.id === id && ['complete', 'interrupted',].includes(d.state?.current)) { xxx.onChanged.removeListener(fn); res(d.state.current); } };
                         xxx.onChanged.addListener(fn); xxx.search({ id, }, r => { if (['complete', 'interrupted',].includes(r[0]?.state)) { xxx.onChanged.removeListener(fn); res(r[0].state); } });
-                    }); URL.revokeObjectURL(url); if (st === 'interrupted') { throw new Error('DOWNLOAD INTERROMPIDO'); }
-                if (inf.deleteFromDisk) { await xxx.removeFile(id); } if (inf.deleteFromHistory) { await xxx.erase({ id, }); }
+                    }); if (st === 'interrupted') { throw new Error('DOWNLOAD INTERROMPIDO'); } if (inf.deleteFromDisk) { await xxx.removeFile(id); } if (inf.deleteFromHistory) { await xxx.erase({ id, }); }
             } else if (engName === 'HTML') {
-                let url = URL.createObjectURL(new Blob([inf.content,], { 'type': 'text/plain', })); let filename = inf.path.split('/').pop(); inf.path = `${ROOT.EXTENSION[1]}/${filename}`;
+                let url = URL.createObjectURL(new Blob([inf.content,], { 'type': 'text/plain', }));
+                let filename = inf.path.split('/').pop(); inf.path = `${ROOT.EXTENSION[1]}/${filename}`;
                 let a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
             } else {
                 await mkdirOf(inf.path); let opt = { 'flag': inf.add ? 'a' : 'w', }; if (inf.encoding !== false) { opt.encoding = inf.encoding === true ? 'utf8' : inf.encoding; }
@@ -196,6 +197,22 @@ async function file_helper(inf = {}) {
     }
 }
 
-if (['EXTENSION', 'NODE', 'HTML',].includes(engName)) { globalThis['file'] = file; }
+globalThis['file'] = file;
+
+
+
+// // 'functionLocal': true, 'encoding': false (CONTEUDO BUFFER) | 'latin1' [PADRÃO 'utf8'] | 'editSec': (60) SEGUNDOS: 60 / (2 * (60 * 60)) HORAS: 2 / (5 * (24 * 60 * 60)) DIAS: 5[- OU +]
+// // 'ignoreEditDeep': true (NÃO USAR DATA DE EDIÇÃO PROFUNDA NAS PASTAS) | 'deepFirst': true / false (ORDENAR OS ARQUIVOS PROFUNDOS PRIMEIRO)
+// let infFile, retFile;
+// infFile = { 'action': 'relative', 'path': `./PASTA/arquivo.txt`, };
+// infFile = { 'action': 'write', 'add': true, 'content': `@123\n`, 'path': `./PASTA/arquivo.txt`, };
+// infFile = { 'action': 'read', 'path': `./PASTA/arquivo.txt`, };
+// infFile = { 'action': 'copy', 'path': `./PASTA/arquivo.txt`, 'pathNew': `./PASTA/arquivoCopy.txt`, };
+// infFile = { 'action': 'change', 'path': `./PASTA/arquivoCopy.txt`, 'pathNew': `./PASTA/arquivoChange.txt`, };
+// infFile = { 'action': 'md5', 'path': `./PASTA/arquivoChange.txt`, };
+// infFile = { 'action': 'isFolder', 'path': `./PASTA`, };
+// infFile = { 'action': 'list', 'max': 50, 'subFolders': 2, 'deepFirst': true, 'folderEditFromContent': true, 'md5': true, 'editSecA': -3600, 'path': `./PASTA`, };
+// infFile = { 'action': 'delete', 'path': `./PASTA/arquivoChange.txt`, };
+// retFile = await file(infFile); console.log(retFile);
 
 

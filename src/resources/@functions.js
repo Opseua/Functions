@@ -1,13 +1,11 @@
 // src\resources\@functions.js
 
-/* global _Blowfish, envTemp */
-
 // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-function getEngType() { // DETECÇÃO DE AMBIENTE [0: UNKNOWN | 1: EXTENSION | 2: NODE | 3: GOOGLE | 4: HTML | 5: CLOUDFLARE]
+function getEngType() { // DETECÇÃO DE AMBIENTE engType [0: UNKNOWN | 1: EXTENSION | 2: NODE | 3: GOOGLE | 4: HTML | 5: CLOUDFLARE] # engSystem: WINDOWS, LINUX, UNKNOWN
     let x = 'undefined'; x = typeof chrome !== x && chrome.runtime ? 1 : typeof global !== x && typeof WebSocketPair === x ? 2 : typeof ScriptApp !== x ? 3 : typeof window !== x && typeof window.document
-        !== x ? 4 : typeof navigator !== x && navigator.userAgent === 'Cloudflare-Workers' ? 5 : 0; let y = 'UNKNOWN';
-    x = { 'engType': x, 'engName': [y, 'EXTENSION', 'NODE', 'GOOGLE', 'HTML', 'CLOUDFLARE',][x], }; x['engSystem'] = x.engName !== 'NODE' ? y : process.platform === 'win32' ? 'WINDOWS' : 'LINUX'; return x;
+        !== x ? 4 : typeof navigator !== x && navigator.userAgent === 'Cloudflare-Workers' ? 5 : 0; let y = 'UNKNOWN', p = x === 2 && typeof process !== 'undefined' ? process.platform : y, w = ['WINDOWS',
+            'LINUX',]; x = { 'engType': x, 'engName': [y, 'EXTENSION', 'NODE', 'GOOGLE', 'HTML', 'CLOUDFLARE',][x], }; x['engSystem'] = p === 'win32' ? w[0] : p === 'linux' ? w[1] : y; return x;
 } let { engType, engName, engSystem, } = getEngType(); function urlParse(u) {
     let m = `${u}`.match(/^([a-z][a-z0-9+.-]*:)\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/i); if (!m) { return null; }
     return { 'pro': m[1].toLowerCase(), 'origin': `${m[1].toLowerCase()}//${m[2].toLowerCase()}`, 'host': m[2].toLowerCase(), 'path': m[3] || '/', 'query': m[4] || '', 'hash': m[5] || '', };
@@ -52,7 +50,7 @@ function getEngType() { // DETECÇÃO DE AMBIENTE [0: UNKNOWN | 1: EXTENSION | 2
         let ordered = {}, rootKeys = [...new Set(Object.keys(k).map((k) => parsePath(k)[0])),]; for (let k of rootKeys) { if (r.hasOwnProperty(k)) { ordered[k] = r[k]; } }
         for (let k of Object.keys(r)) { if (!ordered.hasOwnProperty(k)) { ordered[k] = r[k]; } } r = ordered;
     } return setRet({ 'ret': true, 'res': r, });
-} function encryptDecrypt(pass, string, encrypt) {
+} function sleepRun(ms) { return engName === 'GOOGLE' ? Utilities.sleep(ms) : new Promise(r => setTimeout(r, ms)); } function encryptDecrypt(pass, string, encrypt) {
     let a = pass, b = string, c = encrypt; try {
         let bf = new _Blowfish(a, _Blowfish.MODE.ECB, _Blowfish.PADDING.NULL); if (c) {
             let t = new TextEncoder().encode(b), blockSize = 8, padLen = blockSize - (t.length % blockSize), padded = new Uint8Array(t.length + padLen); padded.set(t);
@@ -64,30 +62,12 @@ function getEngType() { // DETECÇÃO DE AMBIENTE [0: UNKNOWN | 1: EXTENSION | 2
     } catch { return null; }
 }
 
-// ----------------------------------------------------------------------------
-
-// CONFIG
-// eslint-disable-next-line custom/regraA
-let env = ['NODE', 'CLOUDFLARE',].includes(engName) ? envTemp : { 'confSecurityPass': '___SECURITYPASS___', }; // Definir confSecurityPass no Google App Script
-
-if (['EXTENSION', 'NODE', 'HTML', 'CLOUDFLARE',].includes(engName)) {
-    // VARIÁVEIS
-    globalThis['engType'] = engType; globalThis['engName'] = engName; globalThis['engSystem'] = engSystem; globalThis['env'] = env;
-
-    // FUNÇÕES
-    globalThis['getTypeof'] = getTypeof; globalThis['setRetRun'] = setRetRun; globalThis['paramsObj'] = paramsObj; globalThis['urlParse'] = urlParse; globalThis['urlResolve'] = urlResolve;
-    globalThis['validatePar'] = validatePar; globalThis['encryptDecrypt'] = encryptDecrypt; globalThis['passwordRaw'] = encryptDecrypt(env.confSecurityPass, 'B89D2CEE76D850D7', false);
-}
-
-// ----------------------------------------------------------------------------
-
-// LIBS
-await import('../scripts/libs/blowfish.js');
-await import('../scripts/libs/path-browserify.js');
-await import('../scripts/libs/spark-md5.js');
+// ---------------------------------------------------------- globalThis
+// VARIÁVEIS
+globalThis['engType'] = engType; globalThis['engName'] = engName; globalThis['engSystem'] = engSystem; globalThis['thisIgnore'] = '';
 
 // FUNÇÕES
-await import(`../resources/api.js`);
-await import(`../resources/file.js`);
+globalThis['getTypeof'] = getTypeof; globalThis['setRetRun'] = setRetRun; globalThis['paramsObj'] = paramsObj; globalThis['urlParse'] = urlParse; globalThis['urlResolve'] = urlResolve;
+globalThis['validatePar'] = validatePar; globalThis['sleepRun'] = sleepRun; globalThis['encryptDecrypt'] = encryptDecrypt;
 
 

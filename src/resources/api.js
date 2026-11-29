@@ -1,4 +1,6 @@
-// src/resources/api.js
+// src/resources/file.js
+
+// EXEMPLOS NO FINAL
 
 let nameFun = `api`, dispatcher;
 async function api(inf = {}) {
@@ -148,7 +150,7 @@ async function api_helper(inf = {}) {
     return inf;
 }
 
-if (['EXTENSION', 'NODE', 'HTML', 'CLOUDFLARE',].includes(engName)) { globalThis['api'] = api; }
+globalThis['api'] = api;
 
 
 
