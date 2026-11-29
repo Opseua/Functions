@@ -74,11 +74,6 @@ async function md5Of(d) { let x = _SparkMD5; if (getTypeof(d) === 'string') { re
     let parts = base.replace(/\\/g, '/').replace(/\/+$/, '').split('/'), min = lock ? parts.length : 1; r = r.replace(/\\/g, '/'); if (lock) {
         for (let r of ROOT.EXTENSION) { r = r.replace(/\\/g, '/').replace(/\/+$/, '') + '/'; if (r.toLowerCase().startsWith(r.toLowerCase())) { r = r.slice(r.length); break; } } r = r.replace(/:/g, '');
     } for (let seg of r.split('/')) { if (seg === '' || seg === '.') { continue; } if (seg === '..') { if (parts.length > min) { parts.pop(); } } else { parts.push(seg); } } return parts.join('/');
-} async function getDownloadsDir() {
-    let x = chrome.downloads, url = 'data:text/plain,x', filename = `${Date.now()}.txt`; let id = await new Promise((res, rej) => x.download({ url, filename, 'conflictAction': 'uniquify', },
-        i => chrome.runtime.lastError ? rej(new Error(chrome.runtime.lastError.message)) : res(i))); let arr = ['complete', 'interrupted',]; let item = await new Promise(res => {
-            let fn = d => { if (d.id === id && arr.includes(d.state?.current)) { x.onChanged.removeListener(fn); x.search({ id, }, r => res(r[0])); } }; x.onChanged.addListener(fn);
-        }); let full = item.filename; await x.removeFile(id); await x.erase({ id, }); return full.substring(0, full.length - filename.length - 1).replaceAll('\\', '/');
 }
 
 let BASE_KEYS = { 'action': { 'required': true, 'types': ['string',], }, 'functionLocal': { 'types': ['boolean',], 'default': false, }, 'path': { 'required': true, 'types': ['string',], }, }, LIST_KEYS = {
@@ -90,9 +85,22 @@ let BASE_KEYS = { 'action': { 'required': true, 'types': ['string',], }, 'functi
         'add': { 'types': ['boolean',], 'default': false, }, 'content': { 'types': ['string', 'object', 'buffer',], }, 'raw': { 'types': ['boolean',], 'default': false, },
         'deleteFromHistory': { 'types': ['boolean',], 'default': false, }, 'deleteFromDisk': { 'types': ['boolean',], 'default': false, }, ...ENC_KEY,
     },
-}; let ROOT = { 'EXTENSION': [], 'NODE': ['D:/ARQUIVOS/PROJETOS/Functions', 'D:/ARQUIVOS/PROJETOS/Deploy',], 'HTML': ['D:/ARQUIVOS/PROJETOS/Functions', 'D:/Downloads/Google Chrome',], };
-async function extensionPaths() { ROOT.EXTENSION = [`chrome-extension://${chrome.runtime.id}`, (await getDownloadsDir()),]; globalThis['_extensionPaths'] = true; }
-if (engName === 'EXTENSION') { extensionPaths(); }
+}; let ROOT = { 'EXTENSION': [], 'NODE': [], 'HTML': ['D:/ARQUIVOS/PROJETOS/Functions', 'D:/Downloads/Google Chrome',], };
+
+async function getPathInfo() {
+    if (engName === 'EXTENSION') {
+        let x = chrome.downloads, url = 'data:text/plain,x', filename = `${Date.now()}.txt`; let id = await new Promise((res, rej) => x.download({ url, filename, 'conflictAction': 'uniquify', },
+            i => chrome.runtime.lastError ? rej(new Error(chrome.runtime.lastError.message)) : res(i))); let arr = ['complete', 'interrupted',]; let item = await new Promise(res => {
+                let fn = d => { if (d.id === id && arr.includes(d.state?.current)) { x.onChanged.removeListener(fn); x.search({ id, }, r => res(r[0])); } }; x.onChanged.addListener(fn);
+            }); let full = item.filename; await x.removeFile(id); await x.erase({ id, }); let download = full.substring(0, full.length - filename.length - 1).replaceAll('\\', '/');
+        ROOT[engName] = [`chrome-extension://${chrome.runtime.id}`, download,];
+    } else if (engName === 'NODE') {
+        let { stack, } = _new_Error; let m = stack?.split('\n')[1]?.match(/^\s*at\s+(?:.*?\()?(.+?):\d+:\d+\)?$/); let fileOk = '', letra = null, project = null; if (m) {
+            fileOk = decodeURIComponent(m[1].replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, '')).replaceAll('\\', '/'); let p = fileOk.match(/\/PROJETOS\/([^/]+)/i);
+            letra = /^[A-Za-z]:/.test(fileOk) ? fileOk[0] : null; project = p ? p[1] : null;
+        } let path = `${letra ? `${letra.toUpperCase()}:/` : ''}ARQUIVOS/PROJETOS/${project || '___VAZIO___'}`; ROOT[engName] = [path, path,];
+    } globalThis['_getPathInfo'] = true;
+} if (['EXTENSION', 'NODE',].includes(engName)) { getPathInfo(); }
 
 // ----------------------------------------------------------------------
 

@@ -24,8 +24,8 @@ async function prepareAll() {
     console.log('→', 'prepareAll', 111);
 
     // if (engName === 'NODE') { readConfig = 2; } // TESTES
-    if (engName === 'EXTENSION') { for (let t = Date.now() + 3000; !globalThis['_extensionPaths'] && Date.now() < t;) { await new Promise(r => setTimeout(r, 25)); } } // MANTER DENTRO E ANTES DA LEITURA!!!
-    if (readConfig === 1) { let x = 'src/config.json'; config = (await file({ 'action': 'read', 'path': engSystem === 'WINDOWS' ? x : `src/Functions/${x}`, 'functionLocal': true, })).res; }
+    if (engName === 'EXTENSION') { for (let t = Date.now() + 3000; !globalThis['_getPathInfo'] && Date.now() < t;) { await new Promise(r => setTimeout(r, 25)); } } // MANTER DENTRO E ANTES DA LEITURA!!!
+    if (readConfig === 1) { config = (await file({ 'action': 'read', 'path': `src/Functions/src/config.json`, 'functionLocal': true, })).res; }
     else { await import(`../config.json.enc.js`); config = encryptDecrypt(encryptDecrypt(env.confSecurityPass, 'B89D2CEE76D850D7', false), config.data, false); } config = JSON.parse(config || '{}');
 
     console.log('→', 'prepareAll', 222, config.passwordRaw);
