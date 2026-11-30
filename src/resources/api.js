@@ -18,16 +18,16 @@ async function api(inf = {}) {
         };
 
         // VÁRIAS REQUISIÇÕES
-        if (Array.isArray(inf)) {
-            let list = [...inf,], all = typeof list[0] === 'number' ? list.shift() === 0 : false; if (list.length === 0) { return setRet(`ARRAY 'inf' VAZIA`); } let need = all ? list.length : (typeof inf[0]
-                === 'number' ? inf[0] : list.length); need = Math.min(need, list.length); let item = (idx, r) => ({ idx, 'ret': r.ret, 'msg': r.msg, ...(r.hasOwnProperty('res') && { 'res': r.res, }), });
+        if (getTypeof(inf) === 'array') {
+            let l = [...inf,], all = getEngType(l[0]) === 'number' ? l.shift() === 0 : false; if (l.length === 0) { return setRet(`ARRAY 'inf' VAZIA`); } let need = all ? l.length : (getEngType(inf[0])
+                === 'number' ? inf[0] : l.length); need = Math.min(need, l.length); let item = (idx, r) => ({ idx, 'ret': r.ret, 'msg': r.msg, ...(r.hasOwnProperty('res') && { 'res': r.res, }), });
             let done = [], safe = async (a, extra = {}) => { try { return await api({ ...a, ...extra, }); } catch (e) { return setRetRun({ 'p1': `${e}`, nameFun, }); } }; if (['GOOGLE',].includes(engName)) {
-                for (let idx = 0; idx < list.length; idx++) { done.push(item(idx, await safe(list[idx]))); if (!all && done.filter((x) => x.ret).length >= need) { break; } }
+                for (let idx = 0; idx < l.length; idx++) { done.push(item(idx, await safe(l[idx]))); if (!all && done.filter((x) => x.ret).length >= need) { break; } }
             } else {
                 let group = new AbortController(); done = await new Promise((resolve) => {
-                    let acc = [], fin = () => { group.abort(); resolve(acc); }; list.forEach(async (a, idx) => {
+                    let acc = [], fin = () => { group.abort(); resolve(acc); }; l.forEach(async (a, idx) => {
                         let r = await safe(a, { 'signal': group.signal, }); if (group.signal.aborted) { return; } acc.push(item(idx, r));
-                        if (acc.length === list.length || (!all && acc.filter((x) => x.ret).length >= need)) { fin(); }
+                        if (acc.length === l.length || (!all && acc.filter((x) => x.ret).length >= need)) { fin(); }
                     });
                 });
             } let res = all ? done : done.filter((x) => x.ret).slice(0, need), retOk = res.some((x) => x.ret); return { 'ret': retOk, 'msg': `${nameFun} <multi>: ${retOk ? 'OK' : 'ERRO | ***'}`, res, };
@@ -76,11 +76,11 @@ async function api(inf = {}) {
 
         // PREPARAR: REQUISIÇÃO
         retHelper = await api_helper({ 'step': 'buildReqOpt', method, headers, body, redirectMode, bodyReqRaw, signal, });
-        if (!retHelper.ret) { return setRet(`${retHelper.msg}`); } let { reqOpt, controller, } = retHelper.res;
+        if (!retHelper.ret) { return setRet(retHelper.msg); } let { reqOpt, controller, } = retHelper.res;
 
         // REQUISIÇÃO: EXECUTAR
         retHelper = await api_helper({ 'step': 'doRequest', url, reqOpt, maxConnect, maxResponse, controller, bodyResRaw, signal, });
-        if (!retHelper.ret) { return setRet(`${retHelper.msg}`); } let { req, } = retHelper.res;
+        if (!retHelper.ret) { return setRet(retHelper.msg); } let { req, } = retHelper.res;
 
         // RESPOSTA: PROCESSAR
         let resC = req.cod, resB = req.bod, resH = req.hea, resU = req.url, resT = resU && urlParse(resU)?.origin, typeB = null;
@@ -135,15 +135,15 @@ async function api_helper(inf = {}) {
                 let timC, timR, done = false; let end = (r) => { if (done) { return; } done = true; clearTimeout(timC); clearTimeout(timR); resolve(r); };
                 timC = setTimeout(() => { controller.abort(); end({ 'ret': false, 'msg': msg1, }); }, maxConnect); fetch(url, reqOpt).then(async (req) => {
                     clearTimeout(timC); timR = setTimeout(() => { controller.abort(); end({ 'ret': false, 'msg': msg2, }); }, maxResponse); let hea = {};
-                    req.headers.forEach((v, k) => hea[typeof k === 'string' ? k.toLowerCase() : k] = v); let bod = await req[bodyResRaw ? 'arrayBuffer' : 'text']();
+                    req.headers.forEach((v, k) => hea[getTypeof(k) === 'string' ? k.toLowerCase() : k] = v); let bod = await req[bodyResRaw ? 'arrayBuffer' : 'text']();
                     if (bodyResRaw) { bod = ['NODE',].includes(engName) ? Buffer.from(bod) : new Uint8Array(bod); }
                     end({ 'ret': true, 'res': { 'req': { 'cod': req.status, 'url': hea['x-final-url'] || req.url, hea, bod, }, }, });
                 }).catch((err) => { let isAbort = err.name === 'AbortError' || controller.signal.aborted; end({ 'ret': false, 'msg': isAbort ? 'REQUISIÇÃO ABORTADA' : `${err}`, }); });
             });
         }
         if (['GOOGLE',].includes(engName)) {
-            let hea = {}, req = await UrlFetchApp.fetch(url, reqOpt); Object.entries(req.getAllHeaders()).forEach(([k, v,]) => { hea[`${k}`.toLowerCase()] = Array.isArray(v) ? v.join(', ') : v; }); let bod =
-                bodyResRaw ? new Uint8Array(req.getContent()) : req.getContentText(); return { 'ret': true, 'res': { 'req': { 'cod': req.getResponseCode(), 'url': hea['x-final-url'] || url, hea, bod, }, }, };
+            let hea = {}, req = await UrlFetchApp.fetch(url, reqOpt); Object.entries(req.getAllHeaders()).forEach(([k, v,]) => { hea[`${k}`.toLowerCase()] = getTypeof(v) === 'array' ? v.join(', ') : v; });
+            let bod = bodyResRaw ? new Uint8Array(req.getContent()) : req.getContentText(); return { 'ret': true, 'res': { 'req': { 'cod': req.getResponseCode(), 'url': hea['x-final-url'] || url, hea, bod, }, }, };
         }
     }
 

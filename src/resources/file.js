@@ -19,9 +19,9 @@ async function file(inf = {}) {
         }; let retValidadePar = validatePar({ 'par': inf, 'rules': rulesFiles, nameFun, }); if (!retValidadePar.ret) { return retValidadePar; } let action = retValidadePar.res.action;
 
         if (!SUPPORTED_ENVS[action].includes(engName)) { return setRet(`INDISPONÍVEL NO AMBIENTE '${action}'`); }
-        retHelper = await file_helper(inf); if (!retHelper.ret) { return setRet([`${action}`, `${retHelper.msg}`,]); }
+        retHelper = await file_helper(inf); if (!retHelper.ret) { return retHelper; }
 
-        ret = setRet([`${action}`, false,], { 'ret': true, 'res': retHelper.res, });
+        ret = setRet([action, false,], { 'ret': true, 'res': retHelper.res, });
 
     } catch (catchErr) {
         if (inf.ignoreErr) { ret['msg'] = `${nameFun}: ERRO | CHAMADA PELA 'regexE'`; } else {
@@ -114,7 +114,7 @@ async function file_helper(inf = {}) {
 
     try {
         if (!inf._val) { // VALIDAÇÃO ÚNICA PARA TODAS AS ACTIONS
-            let rules = { 'keepOnly': true, 'keys': { ...BASE_KEYS, ...ACTION_KEYS[action], }, }; let rV = validatePar({ 'par': inf, rules, 'nameFun': `${nameFun} [${action}]`, });
+            let rules = { 'keepOnly': true, 'keys': { ...BASE_KEYS, ...ACTION_KEYS[action], }, }; let rV = validatePar({ 'par': inf, rules, nameFun, action, });
             if (!rV.ret) { return rV; } inf = { ...rV.res, '_val': true, }; inf.path = fixPat(inf.path); if (inf.pathNew) { inf.pathNew = fixPat(inf.pathNew); }
             if (action !== 'relative' && !['HTML',].includes(engName)) { // RESOLVE O CAMINHO RELATIVO (COM ':' JÁ É COMPLETO, E O 'functionLocal' É IGNORADO)
                 let functionLocal = inf.functionLocal; for (let k of ['path', 'pathNew',]) {
