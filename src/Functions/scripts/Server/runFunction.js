@@ -24,7 +24,7 @@ async function runFunction(message, { waitUntil, } = {}) {
                 // ESPERAR RETORNO: NÃO
                 let p = (async () => fun(par))().catch(() => { }); if (getTypeof(waitUntil) === 'function') { waitUntil(p); } retFun = setRetRun({ 'p2': { 'ret': true, }, 'nameFun': name, });
             }
-        } catch (e) { retFun = setRetRun({ 'p1': `${e}`, 'nameFun': name, }); }
+        } catch (catchErr) { retFun = setRetRun({ 'p1': `${catchErr}`, 'nameFun': name, }); }
         return { idx, ...retFun, };
     };
 

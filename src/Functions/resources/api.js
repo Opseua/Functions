@@ -20,8 +20,8 @@ async function api(inf = {}) {
         // VÁRIAS REQUISIÇÕES
         if (getTypeof(inf) === 'array') {
             let l = [...inf,], all = getEngType(l[0]) === 'number' ? l.shift() === 0 : false; if (l.length === 0) { return setRet(`ARRAY 'inf' VAZIA`); } let need = all ? l.length : (getEngType(inf[0])
-                === 'number' ? inf[0] : l.length); need = Math.min(need, l.length); let item = (idx, r) => ({ idx, 'ret': r.ret, 'msg': r.msg, ...(r.hasOwnProperty('res') && { 'res': r.res, }), });
-            let done = [], safe = async (a, extra = {}) => { try { return await api({ ...a, ...extra, }); } catch (e) { return setRetRun({ 'p1': `${e}`, nameFun, }); } }; if (['GOOGLE',].includes(engName)) {
+                === 'number' ? inf[0] : l.length); need = Math.min(need, l.length); let item = (idx, r) => ({ idx, 'ret': r.ret, 'msg': r.msg, ...(r.hasOwnProperty('res') && { 'res': r.res, }), }); let done;
+            let safe = async (a, extra = {}) => { try { return await api({ ...a, ...extra, }); } catch (catchErr) { return setRetRun({ 'p1': `${catchErr}`, nameFun, }); } }; if (['GOOGLE',].includes(engName)) {
                 for (let idx = 0; idx < l.length; idx++) { done.push(item(idx, await safe(l[idx]))); if (!all && done.filter((x) => x.ret).length >= need) { break; } }
             } else {
                 let group = new AbortController(); done = await new Promise((resolve) => {
@@ -90,11 +90,9 @@ async function api(inf = {}) {
         ret = setRet({ 'ret': true, 'res': { 'code': resC, 'object': typeB, 'host': resT, 'url': resU, 'redirects': [], ...(!hideHeaders && { 'headers': resH, }), 'body': resB, }, });
 
     } catch (catchErr) {
-        if (inf.ignoreErr) { ret['msg'] = `${nameFun}: ERRO | CHAMADA PELA 'regexE'`; } else {
-            console.log(catchErr); // let retRegexE = await regexE({ inf, 'e': catchErr, }); ret['msg'] = retRegexE.res;
-            ret['msg'] = catchErr.stack; ret['ret'] = false; delete ret['res'];
-        }
+        if (inf.ignoreErr) { return setRet(`<TRY CATCH> CHAMADA PELA 'regexE'`); } return setRet(`<TRY CATCH> ${catchErr.message || catchErr}`);
     }
+
     return setRet(ret);
 }
 
@@ -142,8 +140,8 @@ async function api_helper(inf = {}) {
             });
         }
         if (['GOOGLE',].includes(engName)) {
-            let hea = {}, req = await UrlFetchApp.fetch(url, reqOpt); Object.entries(req.getAllHeaders()).forEach(([k, v,]) => { hea[`${k}`.toLowerCase()] = getTypeof(v) === 'array' ? v.join(', ') : v; });
-            let bod = bodyResRaw ? new Uint8Array(req.getContent()) : req.getContentText(); return { 'ret': true, 'res': { 'req': { 'cod': req.getResponseCode(), 'url': hea['x-final-url'] || url, hea, bod, }, }, };
+            let bod, hea = {}, req = await UrlFetchApp.fetch(url, reqOpt); Object.entries(req.getAllHeaders()).forEach(([k, v,]) => { hea[`${k}`.toLowerCase()] = getTypeof(v) === 'array' ? v.join(', ') : v; });
+            bod = bodyResRaw ? new Uint8Array(req.getContent()) : req.getContentText(); return { 'ret': true, 'res': { 'req': { 'cod': req.getResponseCode(), 'url': hea['x-final-url'] || url, hea, bod, }, }, };
         }
     }
 

@@ -45,7 +45,8 @@ globalThis['clientConnect'] = clientConnect;
 function connectServer(inf = {}) {
     let { index, label, room, host, port = portWsHttp, } = inf;
     return new Promise((resolve) => { // resolve = "este servidor terminou a 1ª tentativa" (conectou, foi recusado ou é inválido)
-        let tag = `[${index}] ${label || '???'}`; function alertConnection(emoji, msg) { logConsole(`${emoji} ${tag}${msg ? ` ${msg}` : ``}`); } let fail = (msg) => { alertConnection('⚠️', `ERRO: ${msg}`); resolve(); };
+        let tag = `[${index}] ${label || '???'}`; function alertConnection(emoji, msg) { logConsole(`${emoji} ${tag}${msg ? ` ${msg}` : ``}`); }
+        let fail = (msg) => { alertConnection('⚠️', `ERRO: ${msg}`); resolve(); };
 
         // Validações (nesta ordem). Nada é registrado em 'connections' se falhar
         let retPar = validatePar({
@@ -62,13 +63,15 @@ function connectServer(inf = {}) {
         };
 
         (function open() { // cada chamada = uma tentativa de conexão (um novo socket)
-            let ws = new globalThis.WebSocket(`ws://${host}${port ? `:${port}` : ``}/?room=${encodeURIComponent(room)}&confSecurityPass=${encodeURIComponent(inf.confSecurityPass || confSecurityPass)}&advanced=true`);
+            function xxx(v) { return encodeURIComponent(v); }
+            let ws = new globalThis.WebSocket(`ws://${host}${port ? `:${port}` : ``}/?room=${xxx(room)}&confSecurityPass=${xxx(inf.confSecurityPass || confSecurityPass)}&advanced=true`);
             ws['roomCurrent'] = room; let dead = false, connected = false, stopCheck = () => { }, serverMsg = ''; conn.ws = ws; conn.lastMessage = now();
 
             function lost(code) { // queda desta tentativa (close, erro ao conectar, ping sem resposta, ou shutdown). Só roda uma vez por socket
                 if (dead) { return; } dead = true; stopCheck(); try { ws.close(); } catch { } failPending(label, fatalMsgs[code] ?? `CONEXÃO CAIU`); // quem estava esperando retorno deste servidor recebe erro
-                if (fatalCodes.includes(code)) { delete connections[label]; return fail(fatalMsgs[code] ?? (serverMsg.split(' | ').pop() || `RECUSADO PELO SERVIDOR (${code})`)); } // libera o label e NÃO reconecta
-                alertConnection('🟡', `(tentando em ${retryDelay}s)`); setTimeout(open, retryDelay * 1000);
+                if (fatalCodes.includes(code)) {
+                    delete connections[label]; return fail(fatalMsgs[code] ?? (serverMsg.split(' | ').pop() || `RECUSADO PELO SERVIDOR (${code})`)); // libera o label e NÃO reconecta
+                } alertConnection('🟡', `(tentando em ${retryDelay}s)`); setTimeout(open, retryDelay * 1000);
             }
             conn.shutdown = () => lost(4429); // forceShutdownClient: desconecta e NÃO tenta de novo (usado pelo messageSend ao receber 429 por HTTP)
 
@@ -77,14 +80,17 @@ function connectServer(inf = {}) {
                 stopCheck = checkConnection({ 'getLast': () => conn.lastMessage, 'getLastSent': () => conn.lastSent, ping, 'drop': () => { logConsole(`❌ ${tag} [não está vivo]`); lost(); }, });
             });
             ws.addEventListener('close', (event) => { if (!dead) { logConsole(`🔴 ${tag} [servidor encerrou]`); } lost(event.code); });
-            ws.addEventListener('error', () => { if (ws.readyState !== 1) { lost(); } }); // falha ao conectar: o WebSocket nativo do Node 22 dispara só 'error' (sem 'close'), então tratamos aqui também; 'lost' é idempotente
+            ws.addEventListener('error', () => { if (ws.readyState !== 1) { lost(); } }); // falha ao conectar: o WebSocket dispara só 'error' (sem 'close'), então tratamos aqui também; 'lost' é idempotente
 
             ws.addEventListener('message', async (event) => {
-                if (dead) { return; } conn.lastMessage = now(); let text = String(event.data); if (text === 'pong') { if (!connected) { connected = true; alertConnection('🟢'); resolve(); } return; } // 1º pong = servidor aceitou
+                if (dead) { return; } conn.lastMessage = now(); let text = String(event.data);
+                if (text === 'pong') { if (!connected) { connected = true; alertConnection('🟢'); resolve(); } return; } // 1º pong = servidor aceitou
                 let frame; try { frame = JSON.parse(text); } catch { return; } let res = frame.res;
 
                 // SEM 'maxAwait' em res = não é mensagem de outro cliente: retorno de um envio/resposta meu (res.messageId | res.replyTo) ou recusa do servidor
-                if (typeof res?.maxAwait !== 'number') { let key = res?.messageId ?? (res?.replyTo && `reply:${res.replyTo}`); if (key) { resolvePending(label, key, frame); } else { serverMsg = String(frame.msg ?? ''); } return; }
+                if (typeof res?.maxAwait !== 'number') {
+                    let key = res?.messageId ?? (res?.replyTo && `reply:${res.replyTo}`); if (key) { resolvePending(label, key, frame); } else { serverMsg = String(frame.msg ?? ''); } return;
+                }
 
                 // mensagem de outro cliente: guarda por qual servidor chegou (para o messageSend responder pelo mesmo caminho)
                 res.roomCurrent = ws['roomCurrent']; if (res.maxAwait > 0) { origin[res.messageId] = label; setTimeout(() => delete origin[res.messageId], (res.maxAwait + 1) * 1000); }

@@ -46,7 +46,9 @@ async function sendHttp({ conn, isReply, messageId, room, maxAwait, message, wai
     try {
         let body = JSON.stringify(isReply ? { messageId, message, } : { messageId, room, maxAwait, message, 'roomOrigin': conn.room, });
         let uploadMs = Math.ceil(new TextEncoder().encode(body).length / 125); // tempo de upload assumindo no mínimo ~1 Mbps (125 KB/s): 5MB ≈ 40s | 50MB ≈ 400s
-        let response = await fetch(`http://${conn.host}:${conn.port}/?confSecurityPass=${encodeURIComponent(conn.confSecurityPass)}`, { 'method': 'POST', body, 'signal': AbortSignal.timeout(wait * 1000 + uploadMs), });
+        let response = await fetch(`http://${conn.host}:${conn.port}/?confSecurityPass=${encodeURIComponent(conn.confSecurityPass)}`, {
+            'method': 'POST', body, 'signal': AbortSignal.timeout(wait * 1000 + uploadMs),
+        });
         if (response.status === 429) { conn.shutdown?.(); return setRet({ tag, 'msg': `(429) MUITAS REQUISIÇÕES`, }); } let ret = await response.json(); return outRet({ 'obj': ret, });
     } catch (catchErr) { return setRet({ tag, 'msg': catchErr?.name === 'TimeoutError' ? `SERVIDOR NÃO RESPONDEU A TEMPO` : `FALHA AO ENVIAR POR HTTP`, }); }
 }
@@ -58,7 +60,9 @@ export async function messageSend({ label, room, messageId, maxAwait = 0, messag
         if (message === undefined) { return setRet({ tag, 'msg': `INFORMAR 'message'`, }); } label = origin[messageId]; if (!label) { return setRet({ tag, 'msg': `NÃO EXISTE messageId '${messageId}'`, }); }
     } else { // NOVA: chaves obrigatórias nesta ordem
         let retPar = validatePar({
-            'par': { label, room, message, }, 'rules': { 'keys': { 'label': { 'required': true, 'types': ['string',], }, 'room': { 'required': true, 'types': ['string',], }, 'message': { 'required': true, }, }, }, 'nameFun': tag,
+            'par': { label, room, message, }, 'nameFun': tag, 'rules': {
+                'keys': { 'label': { 'required': true, 'types': ['string',], }, 'room': { 'required': true, 'types': ['string',], }, 'message': { 'required': true, }, },
+            },
         });
         if (!retPar.ret) { return retPar; }
     }

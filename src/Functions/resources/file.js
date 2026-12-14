@@ -24,11 +24,9 @@ async function file(inf = {}) {
         ret = setRet([action, false,], { 'ret': true, 'res': retHelper.res, });
 
     } catch (catchErr) {
-        if (inf.ignoreErr) { ret['msg'] = `${nameFun}: ERRO | CHAMADA PELA 'regexE'`; } else {
-            console.log(catchErr); // let retRegexE = await regexE({ inf, 'e': catchErr, }); ret['msg'] = retRegexE.res;
-            ret['msg'] = catchErr.stack; ret['ret'] = false; delete ret['res'];
-        }
+        return setRet(`<TRY CATCH> ${catchErr.message || catchErr}`);
     }
+
     return setRet(ret);
 }
 
@@ -150,16 +148,17 @@ async function file_helper(inf = {}) {
                 let filename = inf.path.split('/').pop(); inf.path = `${ROOT.EXTENSION[1]}/${filename}`;
                 let a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
             } else {
-                await mkdirOf(inf.path); let opt = { 'flag': inf.add ? 'a' : 'w', }; if (inf.encoding !== false) { opt.encoding = inf.encoding === true ? 'utf8' : inf.encoding; }
+                let encodingOk = inf.encoding; await mkdirOf(inf.path); let opt = { 'flag': inf.add ? 'a' : 'w', }; if (encodingOk !== false) { opt.encoding = encodingOk === true ? 'utf8' : encodingOk; }
                 await _fs.promises.writeFile(inf.path, inf.content, opt);
             } return { 'ret': true, 'res': inf.path, };
         }
 
         if (action === 'read') {
-            let resRead; if (['EXTENSION', 'HTML',].includes(engName)) {
+            let resRead, encodingOk = inf.encoding; if (['EXTENSION', 'HTML',].includes(engName)) {
                 let url = (engName === 'EXTENSION' && !/^(https?|file|chrome-extension):/i.test(inf.path)) ? `file:///${toUrl(inf.path)}` : inf.path; let req = await fetch(url);
-                if (!req.ok) { throw new Error('FALHA AO LER'); } let res = inf.encoding === false ? new Uint8Array(await req.arrayBuffer()) : await req.text(); resRead = res;
-            } else { resRead = await _fs.promises.readFile(inf.path, inf.encoding === false ? undefined : { 'encoding': inf.encoding === true ? 'utf8' : inf.encoding, }); } return { 'ret': true, 'res': resRead, };
+                if (!req.ok) { throw new Error('FALHA AO LER'); } let res = encodingOk === false ? new Uint8Array(await req.arrayBuffer()) : await req.text(); resRead = res;
+            } else { resRead = await _fs.promises.readFile(inf.path, encodingOk === false ? undefined : { 'encoding': encodingOk === true ? 'utf8' : encodingOk, }); }
+            return { 'ret': true, 'res': resRead, };
         }
 
         if (action === 'isFolder') {
@@ -200,7 +199,7 @@ async function file_helper(inf = {}) {
             } return { 'ret': true, 'res': all, };
         }
 
-    } catch (e) {
+    } catch (catchErr) {
         return { 'ret': false, 'msg': `AO EXECUTAR EM '${inf.path}'`, };
     }
 }

@@ -21,7 +21,7 @@ export function cleanRet({ obj, }) {
 
 // shortRet: ret true e res JÁ é um retorno ({ ret, msg, ... }) → devolve só o res. Senão devolve como está
 export function outRet({ obj, }) {
-    return debugMode ? obj : shortRet({ 'obj': cleanRet({ obj, }), });
+    return debugMode ? obj : shortRet(cleanRet({ obj, }));
 }
 
 // Data/hora LOCAL do computador. full: true → 'DD/MM/YYYY HH:MM:SS.mmm' | full: false → 'HH:MM:SS'

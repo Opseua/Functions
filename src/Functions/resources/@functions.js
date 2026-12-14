@@ -1,7 +1,6 @@
 // src\Functions\resources\@functions.js
 
-// -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
+// ----------------------------------------------------------
 function getEngType() { // DETECÇÃO DE AMBIENTE engType [0: UNKNOWN | 1: EXTENSION | 2: NODE | 3: GOOGLE | 4: HTML | 5: CLOUDFLARE] # engSystem: WINDOWS, LINUX, UNKNOWN
     let x = 'undefined'; x = typeof chrome !== x && chrome.runtime ? 1 : typeof global !== x && typeof WebSocketPair === x ? 2 : typeof ScriptApp !== x ? 3 : typeof window !== x && typeof window.document
         !== x ? 4 : typeof navigator !== x && navigator.userAgent === 'Cloudflare-Workers' ? 5 : 0; let y = 'UNKNOWN', p = x === 2 && typeof process !== 'undefined' ? process.platform : y, w = ['WINDOWS',
@@ -60,7 +59,7 @@ function getEngType() { // DETECÇÃO DE AMBIENTE engType [0: UNKNOWN | 1: EXTEN
                 (bf.decode(bytes, _Blowfish.TYPE.UINT8_ARRAY)).replace(/\0+$/, ''); if (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/.test(decrypted)) { return false; } return decrypted;
         }
     } catch { return null; }
-} function shortRet({ obj, }) { let res = obj?.res; return (obj?.ret && res && typeof res === 'object' && !Array.isArray(res) && 'ret' in res) ? res : obj; }
+} function shortRet(obj) { let res = obj?.res; return (obj?.ret && res && typeof res === 'object' && !Array.isArray(res) && 'ret' in res) ? res : obj; }
 let _rateLimitHits = new Map(), _rateLimitSweep = 0; function rateLimit({ identification, maxCall, windowSec, }) {
     let t = Date.now(), w = windowSec * 1000; if (t - _rateLimitSweep >= 60000) { _rateLimitSweep = t; _rateLimitHits.forEach((v, k) => { if (t - v.start >= v.w) { _rateLimitHits.delete(k); } }); }
     let item = _rateLimitHits.get(identification); if (!item || t - item.start >= w) { item = { 'start': t, 'count': 0, w, }; _rateLimitHits.set(identification, item); } return ++item.count <= maxCall;
