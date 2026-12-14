@@ -76,18 +76,18 @@ async function googleSheets(inf = {}) {
 
         // ══════════════════════════════ DADOS
         let apostrophe = block => block.map(row => row.map(v => {
-            let num = typeof v === 'number' && Number.isInteger(v) && `${v}`.length > 14; let txt = typeof v === 'string' && v.trim() !== '' && (!isNaN(Number(v))
+            let num = getTypeof(v) === 'number' && Number.isInteger(v) && `${v}`.length > 14; let txt = getTypeof(v) === 'string' && v.trim() !== '' && (!isNaN(Number(v))
                 || ['true', 'false',].includes(v.toLowerCase())); return num || txt ? `'${v}` : v;
         })); let apoAll = (o, blocks) => ((o.insertApostrophe ?? insertApostrophe) ? blocks.map(apostrophe) : blocks); // 'o' (SUB-ACTION | DESTINO) TEM PRIORIDADE SOBRE O GLOBAL
 
         // ══════════════════════════════ PLACEHOLDERS
         let seq = (a, b) => Array.from({ 'length': Math.abs(b - a) + 1, }, (_, i) => a + (a <= b ? i : -i)), colRange = /\{\{\{COL_([A-Z]+|\d+):([A-Z]+|\d+)\}\}\}/i, colOne = /\{\{\{COL_([A-Z]+|\d+)\}\}\}/gi;
         let onlyCol = /^\{\{\{COL_([A-Z]+|\d+)\}\}\}$/i, onlyLin = /^\{\{\{LINE?\}\}\}$/i, linRange = /^\{\{\{LINE?_(\d+)(?::(\d+))?\}\}\}$/i; let expand = item => {
-            if (typeof item !== 'string') { return [item,]; } let m = item.match(colRange); if (m) { // UM ITEM COM INTERVALO VIRA UM ITEM POR COLUNA (OU POR LINHA), MANTENDO O TEXTO E O PADRÃO (LETRA/NÚMERO)
+            if (getTypeof(item) !== 'string') { return [item,]; } let m = item.match(colRange); if (m) { // ITEM COM INTERVALO VIRA UM ITEM POR COLUNA (OU POR LINHA), MANTENDO O TEXTO E O PADRÃO (LETRA/NÚMERO)
                 let num = /\d/.test(`${m[1]}${m[2]}`); return seq(colIdx(m[1]), colIdx(m[2])).flatMap(i => expand(item.replaceAll(m[0], `{{{COL_${num ? i + 1 : idxCol(i)}}}}`)));
             } m = item.match(linRange); return m ? seq(Number(m[1]), Number(m[2] || m[1])) : [item,];
         }; let render = ({ item, get, line, }) => { // PREENCHER UM ITEM JÁ EXPANDIDO | 'get(coluna)' RECEBE A COLUNA COMO NO PLACEHOLDER (LETRA/NÚMERO) E DEVOLVE undefined SE NÃO FOI LIDA → O PLACEHOLDER FICA
-            if (typeof item !== 'string') { return item; } if (onlyLin.test(item)) { return line; } let m = item.match(onlyCol); if (m) { return get(m[1]) ?? item; }
+            if (getTypeof(item) !== 'string') { return item; } if (onlyLin.test(item)) { return line; } let m = item.match(onlyCol); if (m) { return get(m[1]) ?? item; }
             return item.replaceAll('{{{LIN}}}', `${line}`).replace(colOne, (tag, c) => get(c) ?? tag);
         };
 
@@ -118,7 +118,7 @@ async function googleSheets(inf = {}) {
         // 'nullEmpty' → null NO LUGAR DO VAZIO DE UM PLACEHOLDER PURO (copy: A CÉLULA VAZIA NÃO EDITA O DESTINO)
         let structCols = ({ table, items, nullEmpty = false, }) => { // ITEM SEM COLUNA LIDA (TEXTO FIXO, {{{LIN}}}) → TODAS AS LINHAS LIDAS DA PLANILHA VIRTUAL
             let read = table.cols(), allLines = linesOf({ table, }); return items.flatMap(expand).map(item => {
-                let isStr = typeof item === 'string', cited = isStr ? [...item.matchAll(colOne),].map(m => m[1]).filter(c => read.includes(idxCol(colIdx(c)))) : [];
+                let isStr = getTypeof(item) === 'string', cited = isStr ? [...item.matchAll(colOne),].map(m => m[1]).filter(c => read.includes(idxCol(colIdx(c)))) : [];
                 let pure = isStr && onlyCol.test(item); return (cited.length ? linesOf({ table, 'cs': cited, }) : allLines).map(line => {
                     let v = render({ item, line, 'get': c => table.get({ 'col': c, line, }), }); return { line, 'v': pure && nullEmpty && v === '' ? null : v, };
                 });
@@ -133,14 +133,14 @@ async function googleSheets(inf = {}) {
         let buildLine = ({ items, table, line, }) => items.flatMap(expand).map(item => render({ item, line, 'get': c => table.get({ 'col': c, line, }), }));
         let applyPos = (block, rg) => { // {{{LIN}}} E {{{COL}}} NA POSIÇÃO REAL DE CADA CÉLULA (update | addInLastLine | addInNewLine)
             let p = parse(rg), c0 = p.c1 ? colIdx(p.c1) : 0;
-            return block.map((row, ri) => row.map((v, ci) => typeof v !== 'string' ? v : v.replaceAll('{{{LIN}}}', `${p.l1 + ri}`).replaceAll('{{{COL}}}', idxCol(c0 + ci))));
+            return block.map((row, ri) => row.map((v, ci) => getTypeof(v) !== 'string' ? v : v.replaceAll('{{{LIN}}}', `${p.l1 + ri}`).replaceAll('{{{COL}}}', idxCol(c0 + ci))));
         };
 
         // ══════════════════════════════ VALIDAÇÃO ENTRE CAMPOS (A ORDEM IMPORTA!)
         let isRow = r => Array.isArray(r) && !r.some(Array.isArray), isMatrix = m => Array.isArray(m) && m.every(isRow), isAdd = act => ['addInLastLine', 'addInNewLine',].includes(act);
         // 'structure' DA SUB-ACTION: get → array | update → boolean | addIn... → false ou array
-        let stOk = (act, s) => s === undefined || (act === 'get' ? Array.isArray(s) : act === 'update' ? typeof s === 'boolean' : !isAdd(act) || s === false || Array.isArray(s));
-        if (cfg.range && (!ranges.length || ranges.some(r => typeof r !== 'string' || !r.trim()))) { return bad(`INFORMAR 'range'`); } if (cfg.anchor && !ranges.length) { ranges = ['A:A',]; }
+        let stOk = (act, s) => s === undefined || (act === 'get' ? Array.isArray(s) : act === 'update' ? getTypeof(s) === 'boolean' : !isAdd(act) || s === false || Array.isArray(s));
+        if (cfg.range && (!ranges.length || ranges.some(r => getTypeof(r) !== 'string' || !r.trim()))) { return bad(`INFORMAR 'range'`); } if (cfg.anchor && !ranges.length) { ranges = ['A:A',]; }
         if (cfg.values && (!Array.isArray(vals) || vals.length !== ranges.length || !vals.every(isMatrix))) {
             return bad(`'values' INVÁLIDO → ${isArr ? `ARRAY COM UMA MATRIZ PARA CADA 'range' [${ranges.length}]` : `MATRIZ [[...],]`}`);
         } if (cfg.lines) {
@@ -157,8 +157,7 @@ async function googleSheets(inf = {}) {
         } if (cfg.searchs) {
             let cols = new Set(), xxx = `INFORMAR 'searchs'`; for (let r of ranges) {
                 let p = parse(r); if (!p.c1) { return bad(`INFORMAR COLUNA EM 'range' PARA '${action}'`); } for (let c of seq(colIdx(p.c1), colIdx(p.c2 || p.c1))) { cols.add(c); }
-            } searchCols = [...cols,].sort((a, b) => a - b); if (cols.size < 2) { return bad(`'range' DE '${action}' DEVE CONTER NO MÍNIMO 2 COLUNAS`); } if (!searchs.length) { return bad(xxx); }
-            for (let [i, par,] of searchs.entries()) {
+            } searchCols = [...cols,].sort((a, b) => a - b); if (!searchs.length) { return bad(xxx); } for (let [i, par,] of searchs.entries()) {
                 let ctx = `${action} → searchs[${i}]`, v = check(par, rulesSearch, ctx); if (!v.ret) { return v; } let s = v.res, criterys = [], actions = [];
                 if (!s.criterys.length) { return bad(`INFORMAR 'criterys'`, ctx); }
                 for (let [j, c,] of s.criterys.entries()) { let vc = check(c, rulesCrit, `${ctx}.criterys[${j}]`); if (!vc.ret) { return vc; } criterys.push(vc.res); }
@@ -183,7 +182,7 @@ async function googleSheets(inf = {}) {
         // ══════════════════════════════ ERROS DA API
         let fail = (msg, extra) => ({ 'ret': false, 'err': { msg, 'retry': false, 'wait': 3000, 'known': true, ...extra, }, }), custom = msg => fail(msg, { 'custom': true, }); let identifyErr = e => {
             let g = e.google || {}, code = e.code || g.code, reasons = (g.errors || []).map(x => x.reason).join(' ');
-            let txt = `${g.message || ''} ${g.status || ''} ${reasons} ${e.net || ''} ${typeof e.raw === 'string' ? e.raw : ''}`, has = (...s) => s.some(k => txt.includes(k));
+            let txt = `${g.message || ''} ${g.status || ''} ${reasons} ${e.net || ''} ${getTypeof(e.raw) === 'string' ? e.raw : ''}`, has = (...s) => s.some(k => txt.includes(k));
             if (code === 401 || g.status === 'UNAUTHENTICATED') { return fail(`TOKEN INVÁLIDO`); } if (has(`Cannot delete a row that doesn't exist`)) { return fail(`LINHA NÃO EXISTE`); }
             if (code === 429 || g.status === 'RESOURCE_EXHAUSTED' || has('rateLimitExceeded', 'Quota exceeded')) { return fail(`LIMITE DE REQUISIÇÕES`, { 'retry': true, 'wait': 10000, }); }
             if (code === 403 || g.status === 'PERMISSION_DENIED' || has('not have permission', 'to edit a protected')) { return fail(`SEM PERMISSÃO`); }
@@ -198,8 +197,8 @@ async function googleSheets(inf = {}) {
             let qs = query.map(([k, v,]) => `${k}=${encodeURIComponent(v)}`).join('&'), url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(t.id)}${path}${qs ? `?${qs}` : ''}`;
             let headers = { 'Authorization': `Bearer ${token.replace('Bearer ', '')}`, ...(body && { 'Content-Type': 'application/json', }), };
             let r = await api({ method, url, headers, ...(body && { body, }), 'code': false, 'maxResponse': 20, });
-            if (debug) { console.log('✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅'); if (method === 'POST') { console.log('POST', JSON.stringify(body)); } }
-            if (!r.ret) { return identifyErr({ 'net': r.msg || 'api', }); } if (debug && method === 'GET') { console.log('GET', JSON.stringify(r.res.body)); }
+            if (debug) { console.log('✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅'); } // if (debug && method === 'POST') { console.log('POST', JSON.stringify(body)); }
+            if (!r.ret) { return identifyErr({ 'net': r.msg || 'api', }); } // if (debug && method === 'GET') { console.log('GET', JSON.stringify(r.res.body)); }
             let { code, 'body': data, } = r.res; return code >= 200 && code < 300 ? good(data) : identifyErr({ code, 'google': data?.error, 'raw': data, });
         }; let doTabInfo = async t => { // INFO DA ABA: ID NUMÉRICO (sheetId) E TOTAL DE LINHAS
             let r = await _req({ t, 'query': [['fields', 'sheets.properties(sheetId,title,gridProperties(rowCount))',],], }); if (!r.ret) { return r; } let www = `ABA '${t.tab}' NÃO ENCONTRADA`;
@@ -225,7 +224,7 @@ async function googleSheets(inf = {}) {
                 if (!x.ret) { if (i > 0) { x.err.retry = false; } return { ...x, 'res': { 'ranges': done, }, }; } done.push(fmtRange({ 'range': x.res.updates.updatedRange, ...size(blocks[i]), }));
             } return good({ 'ranges': done, });
         }; let doDelete = async ls => { // DELETAR LINHAS [{ start, end }] EM 1 REQUISIÇÃO → UNE SOBREPOSTAS E APAGA DE BAIXO PARA CIMA
-            let isNum = v => /^\d+$/.test(`${v ?? ''}`.trim()), sheetId = isNum(tabId) ? Number(tabId) : (typeof tab === 'number' ? tab : null), merged = [];
+            let isNum = v => /^\d+$/.test(`${v ?? ''}`.trim()), sheetId = isNum(tabId) ? Number(tabId) : (getTypeof(tab) === 'number' ? tab : null), merged = [];
             if (sheetId === null) { let ti = await doTabInfo(T); if (!ti.ret) { return ti; } sheetId = ti.res.tabId; }
             for (let l of [...ls,].sort((a, b) => a.start - b.start)) { let last = merged.at(-1); if (last && l.start <= last.end) { last.end = Math.max(last.end, l.end); } else { merged.push({ ...l, }); } }
             let requests = merged.reverse().map(l => ({ 'deleteDimension': { 'range': { sheetId, 'dimension': 'ROWS', 'startIndex': l.start - 1, 'endIndex': l.end, }, }, }));
@@ -255,7 +254,7 @@ async function googleSheets(inf = {}) {
                 let row = pickRow({ a, line, table, }), names = Array.isArray(a.structure) ? [] : a.onlyCols ? a.onlyCols.map(c => idxCol(colIdx(c))) : searchCols.map(idxCol);
                 cells.push(...row.map((v, i) => ({ line, 'col': names[i] ?? idxCol(i), 'v': v ?? '', }))); return { 'ret': true, 'msg': `<GET>: OK`, 'res': { 'data': [row,], }, };
             } let blocks = a.rows.map((row, k) => [a.structure !== true ? row : buildLine({
-                table, line, 'items': row.map((v, ci) => typeof v === 'string' ? v.replaceAll('{{{COL}}}', idxCol(a.specs[k].c0 + ci)) : v),
+                table, line, 'items': row.map((v, ci) => getTypeof(v) === 'string' ? v.replaceAll('{{{COL}}}', idxCol(a.specs[k].c0 + ci)) : v),
             }),]); let rs = a.specs.map(sp => sp.c2 ? `${sp.c1}${line}:${sp.c2}${line}` : `${sp.c1}${line}`); blocks = apoAll(a, blocks);
             let u = await doUpdate({ rs, blocks, 'unformatted': a.raw ?? raw, }); if (u.ret) { cells.push(...cellsOf({ 'ranges': u.res.ranges, 'data': blocks, })); } return u;
         }; let wrap = ({ name, r, res = r.res, }) => ({ 'ret': r.ret, 'msg': `${nameFun} [${name}]: ${r.ret ? 'OK' : `ERRO | ${r.err.msg}`}`, ...(res && { res, }), });
@@ -301,7 +300,7 @@ async function googleSheets(inf = {}) {
                     return { 'ret': true, 'msg': `<SEARCH>: OK`, 'res': { 'founds': [], }, };
                 }); let matchCrit = ({ line, crit, }) => {
                     let { col, critery, find, noCaseSensitive, } = crit, v = table.get({ col, line, }); if (v === undefined) { return false; } if (critery !== 'regex' && find === null) { return v === ''; }
-                    let cell = `${v}`; if (noCaseSensitive) { cell = cell.toLowerCase(); find = typeof find === 'string' ? find.toLowerCase() : find; }
+                    let cell = `${v}`; if (noCaseSensitive) { cell = cell.toLowerCase(); find = getTypeof(find) === 'string' ? find.toLowerCase() : find; }
                     return critery === 'regex' ? regex({ 'pattern': find, 'text': cell, 'simple': true, }) : cell === `${find}`;
                 }; let mark = ({ si, res, }) => { if (!res.ret) { results[si].ret = false; results[si].msg = `<SEARCH>: ERRO | FALHA EM ACTIONS`; } }; for (let line of rows) {
                     for (let [si, s,] of finds.entries()) {

@@ -18,13 +18,13 @@ function regex(inf = {}) { // NÃO POR COMO 'async'!!!
         }
 
         if (!pattern) {
-            ret['msg'] = `REGEX: ERRO | INFORMAR O 'pattern'`;
+            if (simple) { return false; } ret['msg'] = `REGEX: ERRO | INFORMAR O 'pattern'`;
         } else if (!(typeof pattern === 'string')) {
-            ret['msg'] = `REGEX: ERRO | INFORMAR O 'pattern' EM STRING`;
+            if (simple) { return false; } ret['msg'] = `REGEX: ERRO | INFORMAR O 'pattern' EM STRING`;
         } else if (!text) {
-            ret['msg'] = `REGEX: ERRO | INFORMAR O 'text'`;
+            if (simple) { return false; } ret['msg'] = `REGEX: ERRO | INFORMAR O 'text'`;
         } else if (!(typeof text === 'string')) {
-            ret['msg'] = `REGEX: ERRO | INFORMAR O 'text' EM STRING`;
+            if (simple) { return false; } ret['msg'] = `REGEX: ERRO | INFORMAR O 'text' EM STRING`;
         } else {
             pattern = pattern.replace('(*)', '(.*?)');
             if (pattern.includes('(.*?)')) {

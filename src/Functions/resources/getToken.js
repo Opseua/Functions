@@ -11,12 +11,12 @@ async function getToken(inf = {}) {
     try {
         // PROVEDORES E SERVIÇOS DISPONÍVEIS (LIDOS DE config.credentials)
         // OBS: um nó é um SERVIÇO quando tem a chave '___value'; do contrário, é um agrupador (ex: 'cloud') e descemos mais um nível
-        if (!config?.credentials || typeof config.credentials !== 'object') { return setRet(`'config.credentials' NÃO ENCONTRADO`); } let listServices = (node, prefix = []) => {
+        if (!config?.credentials || getTypeof(config.credentials) !== 'object') { return setRet(`'config.credentials' NÃO ENCONTRADO`); } let listServices = (node, prefix = []) => {
             let r = []; for (let [k, v,] of Object.entries(node || {})) {
-                if (!v || typeof v !== 'object' || Array.isArray(v)) { continue; }
-                if (Object.prototype.hasOwnProperty.call(v, '___value')) { r.push([...prefix, k,].join('.')); } else { r.push(...listServices(v, [...prefix, k,])); }
+                if (!v || getTypeof(v) !== 'object' || Array.isArray(v)) { continue; } if (Object.prototype.hasOwnProperty.call(v, '___value')) { r.push([...prefix, k,].join('.')); }
+                else { r.push(...listServices(v, [...prefix, k,])); }
             } return r;
-        }; let providers = {}; for (let [name, node,] of Object.entries(config.credentials)) { if (node && typeof node === 'object' && !Array.isArray(node)) { providers[name] = listServices(node); } }
+        }; let providers = {}; for (let [name, node,] of Object.entries(config.credentials)) { if (node && getTypeof(node) === 'object' && !Array.isArray(node)) { providers[name] = listServices(node); } }
         if (Object.keys(providers).length === 0) { return setRet(`SEM PROVEDORES EM 'config.credentials'`); }
 
         // VALIDAÇÃO DINÂMICA DO PARÂMETRO (OS 'values' DE 'service' DEPENDEM DO 'provider' INFORMADO)
@@ -43,18 +43,17 @@ async function getToken(inf = {}) {
 
         // CREDENCIAL
         let serviceNode = getPathObj(config, keys); let gen, cred = serviceNode?.___value; if (cred === undefined || cred === null) { return setRet(`CREDENCIAL '${provider}.${service}' ${xxx}`); }
-        let rawScope = serviceNode?.___add?.scope; let scopeStr = Array.isArray(rawScope) ? rawScope.filter(Boolean).join(' ') : (typeof rawScope === 'string' ? rawScope.trim() : '');
+        let rawScope = serviceNode?.___add?.scope; let scopeStr = Array.isArray(rawScope) ? rawScope.filter(Boolean).join(' ') : (getTypeof(rawScope) === 'string' ? rawScope.trim() : '');
 
         if (provider === 'google') {
             // ––––––––––––––– PROVEDOR: google –––––––––––––––
             if (service === 'cloud.serviceAccount') {
                 // → google.cloud.serviceAccount
-                if (!cred.client_email || !cred.private_key) { return setRet(`CREDENCIAL '${provider}.${service}' INCOMPLETA`); }
+                if (!cred.client_email || !cred.private_key) { return setRet(`CREDENCIAL '${provider}.${service}' INCOMPLETA`); } let grant_type = `urn:ietf:params:oauth:grant-type:jwt-bearer`;
                 if (!scopeStr) { return setRet(`SCOPE NÃO CONFIGURADO EM '${provider}.${service}.___add.scope'`); } let tokenUri = cred.token_uri, privateKey = `${cred.private_key}`.replace(/\\n/g, '\n');
 
                 // JWT
-                let header = { 'alg': 'RS256', 'typ': 'JWT', }; let claim = { 'iss': cred.client_email, 'scope': scopeStr, 'aud': tokenUri, 'iat': now, 'exp': now + 3600, };
-                let isGoogle = typeof Utilities !== 'undefined' && typeof UrlFetchApp !== 'undefined'; let jwt; if (isGoogle) {
+                let header = { 'alg': 'RS256', 'typ': 'JWT', }; let claim = { 'iss': cred.client_email, 'scope': scopeStr, 'aud': tokenUri, 'iat': now, 'exp': now + 3600, }; let jwt; if (engName === 'GOOGLE') {
                     let enc = (o) => Utilities.base64EncodeWebSafe(JSON.stringify(o), Utilities.Charset.UTF_8).replace(/=+$/, ''); let unsigned = `${enc(header)}.${enc(claim)}`;
                     let sig = Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(unsigned, privateKey)).replace(/=+$/, ''); jwt = `${unsigned}.${sig}`;
                 } else {
@@ -67,10 +66,8 @@ async function getToken(inf = {}) {
                 }
 
                 // REQUISIÇÃO DO TOKEN
-                let retApi = await api({
-                    'method': 'POST', 'url': tokenUri, 'headers': { 'Content-Type': 'application/x-www-form-urlencoded', },
-                    'body': { 'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion': jwt, },
-                }); if (!retApi.ret) { return retApi; } let b = retApi.res.body; if (!b || !b.access_token) { return setRet(`RESPOSTA SEM 'access_token'`); }
+                let retApi = await api({ 'method': 'POST', 'url': tokenUri, 'headers': { 'Content-Type': 'application/x-www-form-urlencoded', }, 'body': { grant_type, 'assertion': jwt, }, });
+                if (!retApi.ret) { return retApi; } let b = retApi.res.body; if (!b || !b.access_token) { return setRet(`RESPOSTA SEM 'access_token'`); }
                 gen = { 'token': b.access_token, 'expiresIn': Number(b.expires_in) || 3600, 'type': b.token_type ? `${b.token_type}`.toLowerCase() : null, };
 
             } else if (service === 'appScript') {

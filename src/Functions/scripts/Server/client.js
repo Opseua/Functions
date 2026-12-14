@@ -88,7 +88,7 @@ function connectServer(inf = {}) {
                 let frame; try { frame = JSON.parse(text); } catch { return; } let res = frame.res;
 
                 // SEM 'maxAwait' em res = não é mensagem de outro cliente: retorno de um envio/resposta meu (res.messageId | res.replyTo) ou recusa do servidor
-                if (typeof res?.maxAwait !== 'number') {
+                if (getTypeof(res?.maxAwait) !== 'number') {
                     let key = res?.messageId ?? (res?.replyTo && `reply:${res.replyTo}`); if (key) { resolvePending(label, key, frame); } else { serverMsg = String(frame.msg ?? ''); } return;
                 }
 

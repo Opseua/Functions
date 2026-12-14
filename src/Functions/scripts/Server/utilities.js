@@ -14,7 +14,7 @@ export function setRet({ ret, tag, msg, res, }) {
 // Limpa o retorno que SAI do messageSend (a lógica interna continua usando messageId/replyTo em 'res'):
 // só messageId/replyTo → sem 'res' | messageId + message → 'res' vira o próprio 'message' da resposta
 export function cleanRet({ obj, }) {
-    let res = obj.res; if (res && typeof res === 'object' && ('messageId' in res || 'replyTo' in res)) {
+    let res = obj.res; if (res && getTypeof(res) === 'object' && ('messageId' in res || 'replyTo' in res)) {
         let rest = { ...res, }; delete rest.messageId; delete rest.replyTo; res = 'message' in rest ? rest.message : (Object.keys(rest).length ? rest : undefined);
     } return { 'ret': obj.ret, 'msg': obj.msg, ...(res !== undefined && { res, }), };
 }

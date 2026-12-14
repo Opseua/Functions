@@ -59,7 +59,7 @@ function getEngType() { // DETECÇÃO DE AMBIENTE engType [0: UNKNOWN | 1: EXTEN
                 (bf.decode(bytes, _Blowfish.TYPE.UINT8_ARRAY)).replace(/\0+$/, ''); if (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/.test(decrypted)) { return false; } return decrypted;
         }
     } catch { return null; }
-} function shortRet(obj) { let res = obj?.res; return (obj?.ret && res && typeof res === 'object' && !Array.isArray(res) && 'ret' in res) ? res : obj; }
+} function shortRet(obj) { let res = obj?.res; return (obj?.ret && res && getTypeof(res) === 'object' && !Array.isArray(res) && 'ret' in res) ? res : obj; }
 let _rateLimitHits = new Map(), _rateLimitSweep = 0; function rateLimit({ identification, maxCall, windowSec, }) {
     let t = Date.now(), w = windowSec * 1000; if (t - _rateLimitSweep >= 60000) { _rateLimitSweep = t; _rateLimitHits.forEach((v, k) => { if (t - v.start >= v.w) { _rateLimitHits.delete(k); } }); }
     let item = _rateLimitHits.get(identification); if (!item || t - item.start >= w) { item = { 'start': t, 'count': 0, w, }; _rateLimitHits.set(identification, item); } return ++item.count <= maxCall;
