@@ -4,8 +4,6 @@
 // infGetToken = { 'provider': 'google', 'service': 'cloud.serviceAccount', };
 // retGetToken = await getToken(infGetToken); console.log(retGetToken);
 
-// eslint-disable-next-line custom/regraA
-let ___config = {};
 async function getToken(inf = {}) {
     let ret = { 'ret': false, }, hides = inf.hides || [], nameFun = `getToken`; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; }
     try {
@@ -30,8 +28,7 @@ async function getToken(inf = {}) {
         // HELPERS
         let fmtDate = (t) => {
             let d = new Date((t - 10800) * 1000); return `${d.getUTCFullYear()}/${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-        }; let getPathObj = (obj, path) => path.reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), obj); let pad = (n) => `${n}`.padStart(2, '0');
-        let setPath = (obj, path, val) => { let o = obj; path.slice(0, -1).forEach((k) => { o[k] = o[k] || {}; o = o[k]; }); o[path[path.length - 1]] = val; }; let out = (s, t) => setRet([provider, null,], {
+        }; let getPathObj = (obj, path) => path.reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), obj); let pad = (n) => `${n}`.padStart(2, '0'); let out = (s, t) => setRet([provider, null,], {
             'ret': true, 'res': {
                 'storage': s, 'createDate': t.createDate, 'createTimestamp': t.createTimestamp, 'expirationDate': t.expirationDate,
                 'expirationTimestamp': t.expirationTimestamp, 'offsetAppliedSec': t.offsetAppliedSec, 'type': t.type ?? null, 'token': t.token,
@@ -39,7 +36,8 @@ async function getToken(inf = {}) {
         });
 
         // CACHE
-        let saved = getPathObj(___config, keys), hadSaved = !!(saved && saved.token); if (hadSaved && saved.expirationTimestamp > now) { return out('CACHE', saved); } let xxx = `NÃO ENCONTRADA EM 'config'`;
+        let keyPath = keys.join('.'), retCs = await configStorage({ 'action': 'get', 'key': keyPath, }), saved = retCs.ret ? retCs.res : null, hadSaved = !!(saved && saved.token);
+        if (hadSaved && saved.expirationTimestamp > now) { return out('CACHE', saved); } let xxx = `NÃO ENCONTRADA EM 'config'`;
 
         // CREDENCIAL
         let serviceNode = getPathObj(config, keys); let gen, cred = serviceNode?.___value; if (cred === undefined || cred === null) { return setRet([provider, `CREDENCIAL '${service}' ${xxx}`,]); }
@@ -51,7 +49,6 @@ async function getToken(inf = {}) {
                 // → google.cloud.serviceAccount
                 if (!cred.client_email || !cred.private_key) { return setRet([provider, `CREDENCIAL '${service}' INCOMPLETA`,]); } let grant_type = `urn:ietf:params:oauth:grant-type:jwt-bearer`;
                 if (!scopeStr) { return setRet([provider, `SCOPE NÃO CONFIGURADO EM '${service}.___add.scope'`,]); } let tokenUri = cred.token_uri, privateKey = `${cred.private_key}`.replace(/\\n/g, '\n');
-
                 // JWT
                 let header = { 'alg': 'RS256', 'typ': 'JWT', }; let claim = { 'iss': cred.client_email, 'scope': scopeStr, 'aud': tokenUri, 'iat': now, 'exp': now + 3600, }; let jwt; if (engName === 'GOOGLE') {
                     let enc = (o) => Utilities.base64EncodeWebSafe(JSON.stringify(o), Utilities.Charset.UTF_8).replace(/=+$/, ''); let unsigned = `${enc(header)}.${enc(claim)}`;
@@ -64,7 +61,6 @@ async function getToken(inf = {}) {
                     for (let i = 0; i < bin.length; i++) { der[i] = bin.charCodeAt(i); } let cryKey = await globalThis.crypto.subtle.importKey('pkcs8', der, { 'name': xxx, ...yyy, }, false, ['sign',]);
                     let sig = await globalThis.crypto.subtle.sign(xxx, cryKey, te.encode(unsigned)); jwt = `${unsigned}.${b64url(new Uint8Array(sig))}`;
                 }
-
                 // REQUISIÇÃO DO TOKEN
                 let retApi = await api({ 'method': 'POST', 'url': tokenUri, 'headers': { 'Content-Type': 'application/x-www-form-urlencoded', }, 'body': { grant_type, 'assertion': jwt, }, });
                 if (!retApi.ret) { return retApi; } let b = retApi.res.body; if (!b || !b.access_token) { return setRet([provider, `RESPOSTA SEM 'access_token'`,]); }
@@ -94,7 +90,7 @@ async function getToken(inf = {}) {
 
         // SALVAR
         let token = { createDate, createTimestamp, 'expirationDate': fmtDate(expTs), 'expirationTimestamp': expTs, 'offsetAppliedSec': offsetSec, 'type': gen.type ?? null, 'token': gen.token, };
-        setPath(___config, keys, token); ret = out(hadSaved ? 'RENEW' : 'NEW', token);
+        let retSave = await configStorage({ 'action': 'set', 'key': keyPath, 'value': token, }); if (!retSave.ret) { return retSave; } ret = out(hadSaved ? 'RENEW' : 'NEW', token);
 
     } catch (catchErr) {
         return setRet(`<TRY CATCH> ${catchErr.message || catchErr}`);

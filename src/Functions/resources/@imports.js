@@ -7,6 +7,7 @@ import './@functions.js';
 
 // FUNÇÕES
 import './api.js';
+import './configStorage.js';
 import './file.js';
 import './getToken.js';
 import './googleSheets.js';

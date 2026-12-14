@@ -13,7 +13,8 @@ async function file(inf = {}) {
     let ret = { 'ret': false, }, hides = inf.hides || []; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; } let retHelper;
     try {
         let rulesFile = { 'keys': { 'action': { 'required': true, 'types': ['string',], 'values': Object.keys(SUPPORTED_ENVS), }, }, };
-        let retValidatePar = validatePar({ 'par': inf, 'rules': rulesFile, nameFun, }); if (!retValidatePar.ret) { return retValidatePar; } let action = retValidatePar.res.action;
+        let retValidatePar = validatePar({ 'par': inf, 'rules': rulesFile, nameFun, }); if (!retValidatePar.ret) { return retValidatePar; } inf = retValidatePar.res;
+        let { action, } = inf;
 
         if (!SUPPORTED_ENVS[action].includes(engName)) { return setRet([action, `INDISPONÍVEL NO AMBIENTE`,]); }
         retHelper = await file_helper(inf); if (!retHelper.ret) { return retHelper; }
@@ -67,7 +68,9 @@ async function md5Of(d) { let x = _SparkMD5; if (getTypeof(d) === 'string') { re
     } if (curLevel < subFolders) { for (let f of d) { if (state.count >= state.max) { break; } r.push(...(await scanDir(f.path, state, curLevel + 1, optMd5, subFolders))); } } return r;
 } function relativePath(base, r, lock = true) {
     let parts = base.replace(/\\/g, '/').replace(/\/+$/, '').split('/'), min = lock ? parts.length : 1; r = r.replace(/\\/g, '/'); if (lock) {
-        for (let r of ROOT.EXTENSION) { r = r.replace(/\\/g, '/').replace(/\/+$/, '') + '/'; if (r.toLowerCase().startsWith(r.toLowerCase())) { r = r.slice(r.length); break; } } r = r.replace(/:/g, '');
+        // for (let r of ROOT.EXTENSION) { r = r.replace(/\\/g, '/').replace(/\/+$/, '') + '/'; if (r.toLowerCase().startsWith(r.toLowerCase())) { r = r.slice(r.length); break; } }
+        for (let root of ROOT.EXTENSION) { root = root.replace(/\\/g, '/').replace(/\/+$/, '') + '/'; if (r.toLowerCase().startsWith(root.toLowerCase())) { r = r.slice(root.length); break; } }
+        r = r.replace(/:/g, '');
     } for (let seg of r.split('/')) { if (seg === '' || seg === '.') { continue; } if (seg === '..') { if (parts.length > min) { parts.pop(); } } else { parts.push(seg); } } return parts.join('/');
 }
 
@@ -142,7 +145,7 @@ async function file_helper(inf = {}) {
                     }); if (st === 'interrupted') { throw new Error('DOWNLOAD INTERROMPIDO'); } if (inf.deleteFromDisk) { await xxx.removeFile(id); } if (inf.deleteFromHistory) { await xxx.erase({ id, }); }
             } else if (engName === 'HTML') {
                 let url = URL.createObjectURL(new Blob([inf.content,], { 'type': 'text/plain', }));
-                let filename = inf.path.split('/').pop(); inf.path = `${ROOT.EXTENSION[1]}/${filename}`;
+                let filename = inf.path.split('/').pop(); inf.path = `${ROOT.HTML[1]}/${filename}`;
                 let a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
             } else {
                 let encodingOk = inf.encoding; await mkdirOf(inf.path); let opt = { 'flag': inf.add ? 'a' : 'w', }; if (encodingOk !== false) { opt.encoding = encodingOk === true ? 'utf8' : encodingOk; }

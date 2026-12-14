@@ -37,8 +37,8 @@ async function googleSheets(inf = {}) {
             },
         });
 
-        let rv = validatePar({ 'par': inf, 'rules': rulesGoogleSheets, nameFun, 'action': inf.action, }); if (!rv.ret) { return rv; }
-        let { action, id, tab, range, values, lineStart, lineEnd, qtdLines, destinations, searchs, raw, insertApostrophe, fill, tabInfo, tabId, attempts, structure, } = rv.res;
+        let retValidatePar = validatePar({ 'par': inf, 'rules': rulesGoogleSheets, nameFun, 'action': inf.action, }); if (!retValidatePar.ret) { return retValidatePar; } inf = retValidatePar.res;
+        let { action, id, tab, range, values, lineStart, lineEnd, qtdLines, destinations, searchs, raw, insertApostrophe, fill, tabInfo, tabId, attempts, structure, } = inf;
         // 'ranges' É SEMPRE ARRAY ('A1' → ['A1']) | 'isArr' → O RETORNO SEGUE O FORMATO DE QUEM CHAMOU (TEXTO → MATRIZ | ARRAY → LISTA DE MATRIZES)
         let T = { id, tab, }, isArr = Array.isArray(cfg.lines ? lineStart : range), ranges = range === undefined ? [] : [].concat(range), lines = [], dests = [], finds = [], searchCols = [], token;
         let vals = isArr ? values : [values,], shape = list => (isArr ? list : list[0]), good = res => ({ 'ret': true, res, }); // vals → UMA MATRIZ POR RANGE | shape → FORMATO DO RETORNO
@@ -495,6 +495,7 @@ globalThis['googleSheets'] = googleSheets;
 //         },
 //     ],
 // };
+
 // retGoogleSheets = await googleSheets(infGoogleSheets); console.log(JSON.stringify(retGoogleSheets, null, 2));
 
 

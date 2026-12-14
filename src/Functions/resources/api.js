@@ -171,6 +171,7 @@ globalThis['api'] = api;
 //     { 'method': 'GET', 'url': `https://postman-echo.com/delay/1`, 'maxConnect': 4, }, // ret: true [0]
 //     { 'method': 'GET', 'url': `https://postman-echo.com/delay/5`, 'maxConnect': 3, }, // ret: false [1]
 // ];
+
 // retApi = await api(infApi);
 // if (!infApi.bodyResRaw) { console.log(JSON.stringify(retApi, null, 2)); } else { console.log(retApi.msg); fs.writeFileSync('image.png', retApi.res.body); }
 
