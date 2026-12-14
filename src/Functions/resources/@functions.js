@@ -26,26 +26,26 @@ function getEngType() { // DETECÇÃO DE AMBIENTE engType [0: UNKNOWN | 1: EXTEN
     for (let s of p.split('/')) { if (s === '..') { o.pop(); } else if (s !== '.' && s !== '') { o.push(s); } } return `${b.origin}/${o.join('/')}${p.endsWith('/') && o.length ? '/' : ''}${q}${hash}`;
 } function cloneDeep(v, seen = new WeakMap()) {
     let t = getTypeof(v); if (!['object', 'array', 'map', 'set', 'date', 'regexp', 'buffer',].includes(t)) { return v; } if (seen.has(v)) { return seen.get(v); }
-    if (t === 'date') { return new Date(v.getTime()); } if (t === 'regexp') { return new RegExp(v.source, v.flags); } if (t === 'buffer') { return v.slice(); }
+    if (t === 'date') { return new Date(v.getTime()); } if (t === 'regexp') { return new RegExp(v.source, v.flags); } if (t === 'buffer') { return engType === 2 ? Buffer.from(v) : v.slice(); }
     if (t === 'map') { let m = new Map(); seen.set(v, m); v.forEach((val, key) => m.set(cloneDeep(key, seen), cloneDeep(val, seen))); return m; }
     if (t === 'set') { let s = new Set(); seen.set(v, s); v.forEach((val) => s.add(cloneDeep(val, seen))); return s; }
     if (t === 'array') { let a = []; seen.set(v, a); v.forEach((val, i) => { a[i] = cloneDeep(val, seen); }); return a; }
     let o = {}; seen.set(v, o); for (let k of Object.keys(v)) { o[k] = cloneDeep(v[k], seen); } return o;
 } function setPath(o, pt, value) {
-    let x = getTypeof, c = o; for (let i = 0; i < pt.length - 1; i++) { let p = pt[i], next = pt[i + 1]; if (c[p] === null || x(c[p]) !== 'object') { c[p] = (x(next) === 'number') ? [] : {}; } c = c[p]; }
+    let x = getTypeof, c = o; for (let i = 0; i < pt.length - 1; i++) { let p = pt[i], next = pt[i + 1]; if (!['object', 'array',].includes(x(c[p]))) { c[p] = (x(next) === 'number') ? [] : {}; } c = c[p]; }
     c[pt[pt.length - 1]] = value;
-} function validatePar({ par, rules = {}, nameFun = 'validatePar', action, }) { // → let retValidadePar = validatePar({ par, rules, nameFun, action, });
-    let xxx = `TIPOS DE PARÂMETRO ACEITOS [${(rules.parTypes || []).join(', ')}]`; function setRet(p1, p2) { return setRetRun({ p1, p2, nameFun, }); } let parType = getTypeof(par);
-    if (rules.parTypes?.length && !rules.parTypes.includes(parType)) { return setRet([action, xxx,]); } let k = rules.keys || {}; let r = (parType === 'object') ? { ...par, } : par;
-    for (let [key, rule,] of Object.entries(k)) {
-        let isNested = key.includes('.') || key.includes('['); let parts = isNested ? parsePath(key) : null; let value = isNested ? getPath(r, parts) : r[key]; if (!(value !== undefined)) {
+} function validatePar({ par, rules = {}, nameFun = 'validatePar', action, }) { // → let retValidatePar = validatePar({ par, rules, nameFun, action, });
+    function setRet(p1, p2) { return setRetRun({ p1, p2, nameFun, }); } if (getTypeof(par) !== 'object') { return setRet([action, `PARÂMETRO DEVE SER OBJETO`,]); }
+    let k = rules.keys || {}, r = { ...par, }; for (let [key, rule,] of Object.entries(k)) {
+        let isNested = key.includes('.') || key.includes('['); let parts = isNested ? parsePath(key) : null; let value = isNested ? getPath(r, parts) : r[key]; if (value === undefined) {
             if (rule.required) { return setRet([action, `INFORMAR '${key}'`,]); } if (rule.hasOwnProperty('default')) {
                 let def = ['object', 'array', 'map', 'set',].includes(getTypeof(rule.default)) ? cloneDeep(rule.default) : rule.default; if (isNested) { setPath(r, parts, def); } else { r[key] = def; }
             } continue;
-        } if (rule.types?.length) { let vType = getTypeof(value); if (!rule.types.includes(vType)) { return setRet([action, `'${key}' TIPOS ACEITOS [${rule.types.join(', ')}]`,]); } }
-        if (rule.values?.length && !rule.values.includes(value)) { return setRet([action, `'${key}' VALORES ACEITOS [${rule.values.join(', ')}]`,]); }
-    } if (rules.keepOnly && parType === 'object') { let a = new Set([...Object.keys(k).map((k) => parsePath(k)[0]), 'hides', 'ignoreErr',]); for (let k of Object.keys(r)) { if (!a.has(k)) { delete r[k]; } } }
-    if (rules.keepOrder && parType === 'object') {
+        } if (rule.types?.length) { let vType = getTypeof(value); if (!rule.types.includes(vType)) { return setRet([action, `TIPOS ACEITOS '${key}': [${rule.types.join(', ')}]`,]); } }
+        if (rule.required && value === '' && !rule.allowEmpty) { return setRet([action, `INFORMAR '${key}'`,]); }
+        if (rule.values?.length && !rule.values.includes(value)) { return setRet([action, `VALORES ACEITOS '${key}': [${rule.values.join(', ')}]`,]); }
+    } if (rules.keepOnly) { let a = new Set([...Object.keys(k).map((k) => parsePath(k)[0]), 'hides', 'ignoreErr',]); for (let k of Object.keys(r)) { if (!a.has(k)) { delete r[k]; } } }
+    if (rules.keepOrder) {
         let ordered = {}, rootKeys = [...new Set(Object.keys(k).map((k) => parsePath(k)[0])),]; for (let k of rootKeys) { if (r.hasOwnProperty(k)) { ordered[k] = r[k]; } }
         for (let k of Object.keys(r)) { if (!ordered.hasOwnProperty(k)) { ordered[k] = r[k]; } } r = ordered;
     } return setRet([action, null,], { 'ret': true, 'res': r, });
@@ -64,6 +64,7 @@ let _rateLimitHits = new Map(), _rateLimitSweep = 0; function rateLimit({ identi
     let t = Date.now(), w = windowSec * 1000; if (t - _rateLimitSweep >= 60000) { _rateLimitSweep = t; _rateLimitHits.forEach((v, k) => { if (t - v.start >= v.w) { _rateLimitHits.delete(k); } }); }
     let item = _rateLimitHits.get(identification); if (!item || t - item.start >= w) { item = { 'start': t, 'count': 0, w, }; _rateLimitHits.set(identification, item); } return ++item.count <= maxCall;
 }
+// ----------------------------------------------------------
 
 // ---------------------------------------------------------- globalThis
 // VARIÁVEIS
@@ -72,5 +73,6 @@ globalThis['engType'] = engType; globalThis['engName'] = engName; globalThis['en
 // FUNÇÕES
 globalThis['getTypeof'] = getTypeof; globalThis['setRetRun'] = setRetRun; globalThis['urlParams'] = urlParams; globalThis['urlParse'] = urlParse; globalThis['urlResolve'] = urlResolve;
 globalThis['validatePar'] = validatePar; globalThis['sleepRun'] = sleepRun; globalThis['encryptDecrypt'] = encryptDecrypt; globalThis['shortRet'] = shortRet; globalThis['rateLimit'] = rateLimit;
+// ----------------------------------------------------------
 
 

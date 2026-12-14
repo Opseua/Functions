@@ -7,7 +7,7 @@ async function api(inf = {}) {
     let ret = { 'ret': false, }, hides = inf.hides || []; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; } let retHelper;
     try { // INDISPONÍVEL NO AMBIENTE: redirectMode [EXTENSION | HTML] | maxConnect, maxResponse [GOOGLE]
         let rulesApi = {
-            'parTypes': ['object',], 'keepOrder': true, 'keepOnly': true, 'keys': {
+            'keepOnly': true, 'keys': {
                 'method': { 'required': true, 'types': ['string',], 'values': ['GET', 'POST', 'PUT', 'DELETE', 'PATCH',], }, 'url': { 'required': true, 'types': ['string',], },
                 'headers': { 'types': ['object',], 'default': {}, }, 'body': { 'types': ['object', 'string', 'array', 'buffer',], }, 'maxConnect': { 'types': ['number',], 'default': 5, },
                 'maxResponse': { 'types': ['number',], 'default': 20, }, 'object': { 'types': ['boolean',], 'default': true, }, 'hideHeaders': { 'types': ['boolean',], 'default': true, },
@@ -17,10 +17,10 @@ async function api(inf = {}) {
             },
         };
 
-        // VÁRIAS REQUISIÇÕES
+        // VÁRIAS REQUISIÇÕES (multi)
         if (getTypeof(inf) === 'array') {
-            let l = [...inf,], all = getEngType(l[0]) === 'number' ? l.shift() === 0 : false; if (l.length === 0) { return setRet(`ARRAY 'inf' VAZIA`); } let need = all ? l.length : (getEngType(inf[0])
-                === 'number' ? inf[0] : l.length); need = Math.min(need, l.length); let item = (idx, r) => ({ idx, 'ret': r.ret, 'msg': r.msg, ...(r.hasOwnProperty('res') && { 'res': r.res, }), }); let done;
+            let l = [...inf,], all = getTypeof(l[0]) === 'number' ? l.shift() === 0 : false; if (l.length === 0) { return setRet(`ARRAY 'inf' VAZIA`); } let done = [], need = all ? l.length : (getTypeof(inf[0])
+                === 'number' ? inf[0] : l.length); need = Math.min(need, l.length); let item = (idx, r) => ({ idx, 'ret': r.ret, 'msg': r.msg, ...(r.hasOwnProperty('res') && { 'res': r.res, }), });
             let safe = async (a, extra = {}) => { try { return await api({ ...a, ...extra, }); } catch (catchErr) { return setRetRun({ 'p1': `${catchErr}`, nameFun, }); } }; if (['GOOGLE',].includes(engName)) {
                 for (let idx = 0; idx < l.length; idx++) { done.push(item(idx, await safe(l[idx]))); if (!all && done.filter((x) => x.ret).length >= need) { break; } }
             } else {
@@ -30,11 +30,11 @@ async function api(inf = {}) {
                         if (acc.length === l.length || (!all && acc.filter((x) => x.ret).length >= need)) { fin(); }
                     });
                 });
-            } let res = all ? done : done.filter((x) => x.ret).slice(0, need), retOk = res.some((x) => x.ret); return { 'ret': retOk, 'msg': `${nameFun} <multi>: ${retOk ? 'OK' : 'ERRO | ***'}`, res, };
+            } let res = all ? done : done.filter((x) => x.ret).slice(0, need), retOk = res.some((x) => x.ret); return { 'ret': retOk, 'msg': `${nameFun} [multi]: ${retOk ? 'OK' : 'ERRO | ***'}`, res, };
         }
 
         // VALIDAÇÃO E PREPARAÇÃO DAS CHAVES DO OBJETO inf
-        let retValidadePar = validatePar({ 'par': inf, 'rules': rulesApi, nameFun, }); if (!retValidadePar.ret) { return retValidadePar; } inf = retValidadePar.res;
+        let retValidatePar = validatePar({ 'par': inf, 'rules': rulesApi, nameFun, }); if (!retValidatePar.ret) { return retValidatePar; } inf = retValidatePar.res;
         let { method, url, headers, body, maxConnect, maxResponse, object, hideHeaders, bodyReqRaw, bodyResRaw, code, defaultHeaders, redirectMode, signal, } = inf;
 
         // IMPORTAR LIBS ([APENAS NODE] SE NECESSÁRIO)
@@ -75,19 +75,19 @@ async function api(inf = {}) {
         }
 
         // PREPARAR: REQUISIÇÃO
-        retHelper = await api_helper({ 'step': 'buildReqOpt', method, headers, body, redirectMode, bodyReqRaw, signal, });
-        if (!retHelper.ret) { return setRet(retHelper.msg); } let { reqOpt, controller, } = retHelper.res;
+        retHelper = await api_helper({ 'step': 'buildReqOpt', method, headers, body, redirectMode, bodyReqRaw, signal, }); if (!retHelper.ret) { return setRet(retHelper.msg); }
+        let { reqOpt, controller, } = retHelper.res;
 
         // REQUISIÇÃO: EXECUTAR
-        retHelper = await api_helper({ 'step': 'doRequest', url, reqOpt, maxConnect, maxResponse, controller, bodyResRaw, signal, });
-        if (!retHelper.ret) { return setRet(retHelper.msg); } let { req, } = retHelper.res;
+        retHelper = await api_helper({ 'step': 'doRequest', url, reqOpt, maxConnect, maxResponse, controller, bodyResRaw, signal, }); if (!retHelper.ret) { return setRet(retHelper.msg); }
+        let { req, } = retHelper.res;
 
         // RESPOSTA: PROCESSAR
         let resC = req.cod, resB = req.bod, resH = req.hea, resU = req.url, resT = resU && urlParse(resU)?.origin, typeB = null;
         if (!bodyResRaw && resH['content-type']?.includes(hdr)) { typeB = false; if (object) { try { resB = JSON.parse(resB); typeB = true; } catch { } } }
 
         if (code !== false) { let codes = code === true ? rulesApi.keys.code.default : [].concat(code); if (!codes.includes(resC)) { return setRet(`CÓDIGO INVÁLIDO '${resC}'`); } }
-        ret = setRet({ 'ret': true, 'res': { 'code': resC, 'object': typeB, 'host': resT, 'url': resU, 'redirects': [], ...(!hideHeaders && { 'headers': resH, }), 'body': resB, }, });
+        ret['res'] = { 'code': resC, 'object': typeB, 'host': resT, 'url': resU, 'redirects': [], ...(!hideHeaders && { 'headers': resH, }), 'body': resB, }; ret['ret'] = true;
 
     } catch (catchErr) {
         if (inf.ignoreErr) { return setRet(`<TRY CATCH> CHAMADA PELA 'regexE'`); } return setRet(`<TRY CATCH> ${catchErr.message || catchErr}`);
@@ -103,8 +103,7 @@ async function api_helper(inf = {}) {
     // IMPORTAR LIBS ([APENAS NODE] SE NECESSÁRIO)
     if (step === 'importLibs') {
         if (['NODE',].includes(engName) && !dispatcher) {
-            let libs = { 'undici': { 'Agent': 1, }, }; libs = await importLibs(libs, nameFun);
-            dispatcher = new libs._Agent({ 'connect': { 'rejectUnauthorized': false, }, }); // USER-AGENT COM DNS PERSONALIZADO
+            let libs = { 'undici': { 'Agent': 1, }, }; libs = await importLibs(libs, nameFun); dispatcher = new libs._Agent({ 'connect': { 'rejectUnauthorized': false, }, }); // DNS PERSONALIZADO
         }
         return;
     }
@@ -167,12 +166,11 @@ globalThis['api'] = api;
 // infApi = { 'method': 'POST', 'url': `https://ntfy.sh/AAA`, 'body': { 'keyA': 'valA', 'keyB': 'valB', }, 'headers': { 'Content-Type': 'application/x-www-form-urlencoded', }, };
 // infApi = { 'method': 'POST', 'url': `https://ntfy.sh/AAA`, 'body': fs.readFileSync(`image.png`), 'bodyReqRaw': true, };
 // infApi = [
-//     0, // ESPERAR APENAS PELAS x PRIMEIRAS REQUISIÇÕES RETORNADAS (ret true) OU 0 PARA TODAS (ret true E false)
+//     0, // ESPERAR APENAS PELAS x PRIMEIRAS REQUISIÇÕES OU 0 PARA TODAS. SERÁ ret: true SE AO MENOS UMA DEU SUCESSO
 //     { 'method': 'GET', 'url': `https://postman-echo.com/delay/3`, 'maxConnect': 6, }, // ret: true [2]
 //     { 'method': 'GET', 'url': `https://postman-echo.com/delay/1`, 'maxConnect': 4, }, // ret: true [0]
 //     { 'method': 'GET', 'url': `https://postman-echo.com/delay/5`, 'maxConnect': 3, }, // ret: false [1]
 // ];
-
 // retApi = await api(infApi);
 // if (!infApi.bodyResRaw) { console.log(JSON.stringify(retApi, null, 2)); } else { console.log(retApi.msg); fs.writeFileSync('image.png', retApi.res.body); }
 

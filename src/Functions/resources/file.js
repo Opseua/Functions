@@ -12,16 +12,13 @@ let nameFun = `file`;
 async function file(inf = {}) {
     let ret = { 'ret': false, }, hides = inf.hides || []; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; } let retHelper;
     try {
-        let rulesFiles = {
-            'parTypes': ['object',], 'keys': {
-                'action': { 'required': true, 'types': ['string',], 'values': Object.keys(SUPPORTED_ENVS), },
-            },
-        }; let retValidadePar = validatePar({ 'par': inf, 'rules': rulesFiles, nameFun, }); if (!retValidadePar.ret) { return retValidadePar; } let action = retValidadePar.res.action;
+        let rulesFile = { 'keys': { 'action': { 'required': true, 'types': ['string',], 'values': Object.keys(SUPPORTED_ENVS), }, }, };
+        let retValidatePar = validatePar({ 'par': inf, 'rules': rulesFile, nameFun, }); if (!retValidatePar.ret) { return retValidatePar; } let action = retValidatePar.res.action;
 
-        if (!SUPPORTED_ENVS[action].includes(engName)) { return setRet(`INDISPONÍVEL NO AMBIENTE '${action}'`); }
+        if (!SUPPORTED_ENVS[action].includes(engName)) { return setRet([action, `INDISPONÍVEL NO AMBIENTE`,]); }
         retHelper = await file_helper(inf); if (!retHelper.ret) { return retHelper; }
 
-        ret = setRet([action, false,], { 'ret': true, 'res': retHelper.res, });
+        ret = setRet([action, null,], { 'ret': true, 'res': retHelper.res, });
 
     } catch (catchErr) {
         return setRet(`<TRY CATCH> ${catchErr.message || catchErr}`);

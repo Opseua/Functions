@@ -21,10 +21,10 @@ async function getToken(inf = {}) {
 
         // VALIDAÇÃO DINÂMICA DO PARÂMETRO (OS 'values' DE 'service' DEPENDEM DO 'provider' INFORMADO)
         let servicesOfProvider = providers[inf?.provider] || [...new Set(Object.values(providers).flat()),]; let rulesGetToken = {
-            'parTypes': ['object',], 'keepOrder': true, 'keepOnly': true, 'keys': {
+            'keepOnly': true, 'keys': {
                 'provider': { 'required': true, 'types': ['string',], 'values': Object.keys(providers), }, 'service': { 'required': true, 'types': ['string',], 'values': servicesOfProvider, },
             },
-        }; let retValidadePar = validatePar({ 'par': inf, 'rules': rulesGetToken, nameFun, }); if (!retValidadePar.ret) { return retValidadePar; } inf = retValidadePar.res;
+        }; let retValidatePar = validatePar({ 'par': inf, 'rules': rulesGetToken, nameFun, }); if (!retValidatePar.ret) { return retValidatePar; } inf = retValidatePar.res;
         let { provider, service, } = inf; let offsetSec = 120, now = Math.floor(Date.now() / 1000); let keys = ['credentials', provider, ...`${service}`.split('.'),];
 
         // HELPERS
@@ -39,18 +39,18 @@ async function getToken(inf = {}) {
         });
 
         // CACHE
-        let saved = getPathObj(___config, keys), hadSaved = !!(saved && saved.token); if (hadSaved && saved.expirationTimestamp > now) { return out('cache', saved); } let xxx = `NÃO ENCONTRADA EM 'config'`;
+        let saved = getPathObj(___config, keys), hadSaved = !!(saved && saved.token); if (hadSaved && saved.expirationTimestamp > now) { return out('CACHE', saved); } let xxx = `NÃO ENCONTRADA EM 'config'`;
 
         // CREDENCIAL
-        let serviceNode = getPathObj(config, keys); let gen, cred = serviceNode?.___value; if (cred === undefined || cred === null) { return setRet(`CREDENCIAL '${provider}.${service}' ${xxx}`); }
+        let serviceNode = getPathObj(config, keys); let gen, cred = serviceNode?.___value; if (cred === undefined || cred === null) { return setRet([provider, `CREDENCIAL '${service}' ${xxx}`,]); }
         let rawScope = serviceNode?.___add?.scope; let scopeStr = Array.isArray(rawScope) ? rawScope.filter(Boolean).join(' ') : (getTypeof(rawScope) === 'string' ? rawScope.trim() : '');
 
         if (provider === 'google') {
             // ––––––––––––––– PROVEDOR: google –––––––––––––––
             if (service === 'cloud.serviceAccount') {
                 // → google.cloud.serviceAccount
-                if (!cred.client_email || !cred.private_key) { return setRet(`CREDENCIAL '${provider}.${service}' INCOMPLETA`); } let grant_type = `urn:ietf:params:oauth:grant-type:jwt-bearer`;
-                if (!scopeStr) { return setRet(`SCOPE NÃO CONFIGURADO EM '${provider}.${service}.___add.scope'`); } let tokenUri = cred.token_uri, privateKey = `${cred.private_key}`.replace(/\\n/g, '\n');
+                if (!cred.client_email || !cred.private_key) { return setRet([provider, `CREDENCIAL '${service}' INCOMPLETA`,]); } let grant_type = `urn:ietf:params:oauth:grant-type:jwt-bearer`;
+                if (!scopeStr) { return setRet([provider, `SCOPE NÃO CONFIGURADO EM '${service}.___add.scope'`,]); } let tokenUri = cred.token_uri, privateKey = `${cred.private_key}`.replace(/\\n/g, '\n');
 
                 // JWT
                 let header = { 'alg': 'RS256', 'typ': 'JWT', }; let claim = { 'iss': cred.client_email, 'scope': scopeStr, 'aud': tokenUri, 'iat': now, 'exp': now + 3600, }; let jwt; if (engName === 'GOOGLE') {
@@ -67,20 +67,20 @@ async function getToken(inf = {}) {
 
                 // REQUISIÇÃO DO TOKEN
                 let retApi = await api({ 'method': 'POST', 'url': tokenUri, 'headers': { 'Content-Type': 'application/x-www-form-urlencoded', }, 'body': { grant_type, 'assertion': jwt, }, });
-                if (!retApi.ret) { return retApi; } let b = retApi.res.body; if (!b || !b.access_token) { return setRet(`RESPOSTA SEM 'access_token'`); }
-                gen = { 'token': b.access_token, 'expiresIn': Number(b.expires_in) || 3600, 'type': b.token_type ? `${b.token_type}`.toLowerCase() : null, };
+                if (!retApi.ret) { return retApi; } let b = retApi.res.body; if (!b || !b.access_token) { return setRet([provider, `RESPOSTA SEM 'access_token'`,]); }
+                gen = { 'token': b.access_token, 'expiresIn': Number(b.expires_in) || 3600, 'type': b.token_type || null, }; // type → Bearer
 
             } else if (service === 'appScript') {
                 // → google.appScript
-                return setRet(`AINDA NÃO IMPLEMENTADO '${provider}.${service}'`);
+                return setRet([provider, `NÃO IMPLEMENTADO '${service}'`,]);
 
             } else if (service === 'cloud.apiKey') {
                 // → google.cloud.apiKey
-                return setRet(`AINDA NÃO IMPLEMENTADO '${provider}.${service}'`);
+                return setRet([provider, `NÃO IMPLEMENTADO '${service}'`,]);
 
             } else if (service === 'cloud.oAuth') {
                 // → google.cloud.oAuth
-                return setRet(`AINDA NÃO IMPLEMENTADO '${provider}.${service}'`);
+                return setRet([provider, `NÃO IMPLEMENTADO '${service}'`,]);
 
             }
 
@@ -90,11 +90,11 @@ async function getToken(inf = {}) {
 
         }
 
-        if (!gen) { return setRet(`'${provider}.${service}' AINDA NÃO IMPLEMENTADO`); } let expTs = now + gen.expiresIn - offsetSec, createDate = fmtDate(now), createTimestamp = now;
+        if (!gen) { return setRet([provider, `NÃO IMPLEMENTADO '${service}'`,]); } let expTs = now + gen.expiresIn - offsetSec, createDate = fmtDate(now), createTimestamp = now;
 
         // SALVAR
         let token = { createDate, createTimestamp, 'expirationDate': fmtDate(expTs), 'expirationTimestamp': expTs, 'offsetAppliedSec': offsetSec, 'type': gen.type ?? null, 'token': gen.token, };
-        setPath(___config, keys, token); ret = out(hadSaved ? 'renew' : 'new', token);
+        setPath(___config, keys, token); ret = out(hadSaved ? 'RENEW' : 'NEW', token);
 
     } catch (catchErr) {
         return setRet(`<TRY CATCH> ${catchErr.message || catchErr}`);
