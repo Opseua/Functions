@@ -4,9 +4,8 @@
 
 // EXEMPLOS NO FINAL
 
-let nameFun = `configStorage`, _KEY = `___configStorage`;
 async function configStorage(inf = {}) {
-    let ret = { 'ret': false, }, hides = inf.hides || []; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; }
+    let ret = { 'ret': false, }, hides = inf.hides || [], nameFun = `configStorage`; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; }
     try {
         let act = inf?.action, needVal = ['set', 'addInArr', 'addInObj',].includes(act);
         let rules = {
@@ -91,7 +90,7 @@ async function configStorage(inf = {}) {
 // HELPER (LEITURA E ESCRITA POR AMBIENTE)
 // ----------------------------------------------------------------------
 async function configStorage_helper(inf = {}) {
-    let { step, path, functionLocal, data, } = inf;
+    let _KEY = `___configStorage`; let { step, path, functionLocal, data, } = inf;
     try {
         // [0: UNKNOWN | 1: EXTENSION | 2: NODE | 3: GOOGLE | 4: HTML | 5: CLOUDFLARE] 
 

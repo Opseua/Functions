@@ -2,9 +2,9 @@
 
 // EXEMPLOS NO FINAL
 
-let nameFun = `api`, dispatcher;
+let api_dispatcher;
 async function api(inf = {}) {
-    let ret = { 'ret': false, }, hides = inf.hides || []; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; } let retHelper;
+    let ret = { 'ret': false, }, hides = inf.hides || [], nameFun = `api`; function setRet(p1, p2) { ret = setRetRun({ p1, p2, nameFun, hides, }); return ret; } let retHelper;
     try { // INDISPONÍVEL NO AMBIENTE: redirectMode [EXTENSION | HTML] | maxConnect, maxResponse [GOOGLE]
         let rulesApi = {
             'keepOnly': true, 'keys': {
@@ -98,12 +98,12 @@ async function api(inf = {}) {
 
 // HELPER (PARA AMBIENTES DIFERENTES)
 async function api_helper(inf = {}) {
-    let { step, } = inf; let msg1 = 'ATINGIDO TEMPO DE CONEXÃO', msg2 = 'ATINGIDO TEMPO DE RESPOSTA';
+    let nameFun = `api`; let { step, } = inf; let msg1 = 'ATINGIDO TEMPO DE CONEXÃO', msg2 = 'ATINGIDO TEMPO DE RESPOSTA';
 
     // IMPORTAR LIBS ([APENAS NODE] SE NECESSÁRIO)
     if (step === 'importLibs') {
-        if (['NODE',].includes(engName) && !dispatcher) {
-            let libs = { 'undici': { 'Agent': 1, }, }; libs = await importLibs(libs, nameFun); dispatcher = new libs._Agent({ 'connect': { 'rejectUnauthorized': false, }, }); // DNS PERSONALIZADO
+        if (['NODE',].includes(engName) && !api_dispatcher) {
+            let libs = { 'undici': { 'Agent': 1, }, }; libs = await importLibs(libs, nameFun); api_dispatcher = new libs._Agent({ 'connect': { 'rejectUnauthorized': false, }, }); // DNS PERSONALIZADO
         }
         return;
     }
@@ -112,7 +112,7 @@ async function api_helper(inf = {}) {
         let { method, headers, body, redirectMode, } = inf; let reqOpt = { method, headers, };
         if (['EXTENSION', 'NODE', 'HTML', 'CLOUDFLARE',].includes(engName)) {
             let { signal, } = inf, controller = new AbortController(); reqOpt = {
-                ...reqOpt, 'redirect': redirectMode === 'block' ? 'manual' : 'follow', 'signal': controller.signal, ...(['NODE',].includes(engName) && { dispatcher, }), ...(body && { body, }),
+                ...reqOpt, 'redirect': redirectMode === 'block' ? 'manual' : 'follow', 'signal': controller.signal, ...(['NODE',].includes(engName) && { api_dispatcher, }), ...(body && { body, }),
             }; if (signal) { if (signal.aborted) { controller.abort(); } else { signal.addEventListener('abort', () => controller.abort(), { 'once': true, }); } }
             return { 'ret': true, 'res': { reqOpt, controller, }, };
         }
